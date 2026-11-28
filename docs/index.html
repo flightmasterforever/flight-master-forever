@@ -763,7 +763,7 @@ function draw(){
   const hq=(window.devicePixelRatio||1)/k,hop=hq>0.42?Math.min(1,(hq-0.42)/0.17):0;
   // a soft shadow under the parchment, so it reads as a sheet lying on the desk (stacked rings: cheap to pan)
   let s="";for(let k=6;k>=1;k--)s+=`<rect x="${-k*7}" y="${-k*7+10}" width="${MW+k*14}" height="${MH+k*14}" rx="${k*9}" fill="#000" opacity="${.045}"/>`;
-  s+=`<image href="azeroth.jpg" x="0" y="0" width="${MW}" height="${MH}" preserveAspectRatio="none"/>`;
+  s+=`<image href="azeroth.webp" x="0" y="0" width="${MW}" height="${MH}" preserveAspectRatio="none"/>`;
   // close in, the parchment is toned warmer with a land tint, paper grain and a sea texture. That look is baked into
   // plain image tiles (source/data-tools/bake-map.js), which fade in as you zoom; drawing it live was slow on phones
   // (right in close, a sharper set with a finer sea texture takes over)
