@@ -11,7 +11,11 @@ OpenMap/Data/Forever/CaveMinimap.lua (https://github.com/openmap-world/openmap),
     { per picture, lowest floor first: file ID, centre X, Y (yards), side (yards), rotation (radians,
       counter-clockwise), u1, v0 (texcoords 0..u1, v0..1 of the square: the picture fills its left 1/u1 and
       bottom 1/(1-v0); the rest is clear) ... } }
-(Caves that Blizzard drew a world-map micro map for, and the underground cities, are not in that list.)
+(Caves that Blizzard drew a world-map micro map for are not in that list.)
+The underground cities (Ironforge, Undercity) come from its MapCityMinimap list, in the same layout: up close the
+game's minimap over them is the surface (Ironforge's mountain, the ruins over the Undercity), so the city inside, as
+the game's minimap draws it once you're in, goes over it. They're listed after the caves and, like a big cave, come
+up as they fill the view.
 
 Inputs:
   <work>/CaveMinimap.lua          from OpenMap (above)
@@ -41,8 +45,9 @@ def unit(c, X, Y):
     x0, y0, x1, y1 = REG[c]; cx, cy, cw, ch = cont[c]
     return cx + (y1 - Y) / (y1 - y0) * cw, cy + (x1 - X) / (x1 - x0) * ch
 
-lua = (work / "CaveMinimap.lua").read_text(encoding="utf-8").split("ns.MapCityMinimap")[0]
-caves = re.findall(r'\{ (\d+), (-?[\d.]+), (-?[\d.]+), (-?[\d.]+), (-?[\d.]+), \{([^}]*)\}', lua)
+lua = (work / "CaveMinimap.lua").read_text(encoding="utf-8").split("ns.MapCityMinimap")
+PAT = (r'\{ (\d+), (-?[\d.]+), (-?[\d.]+), (-?[\d.]+), (-?[\d.]+), \{([^}]*)\}')
+caves = re.findall(PAT, lua[0]) + re.findall(PAT, lua[1])   # the caves, then the two underground cities
 for f in out.glob("*.webp"): f.unlink()
 listed = []; n = {"E": 0, "K": 0}
 for x in caves:

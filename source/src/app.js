@@ -304,7 +304,8 @@ function draw(){
   // caves, mines and tunnels as the game's minimap draws them inside (Stonewrought Pass, the Timbermaw tunnel ...),
   // over the ground above them, at the same zoom (source/data-tools/caves.py). Tunnels and small caves show with the
   // minimap; a big cave lies over a lot of ground (a town, a gorge), so it comes up only as it fills the view, the
-  // way the game shows it once you're inside: from a view 4 times its size to 1.8 times
+  // way the game shows it once you're inside: from a view 4 times its size to 1.8 times. Ironforge and the Undercity
+  // come in the same way, the city inside over the mountain or ruins the minimap shows above it
   if(mop>0&&G.caves)for(const t of G.caves)if(inView(t[1],t[2],t[3],t[4])){
     const fill=Math.min(vb.w/t[3],vb.h/t[4]),big=t[5]>CAVE_BIG;
     const op=mop*(big?Math.min(1,Math.max(0,(4-fill)/2.2)):1);
