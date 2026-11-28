@@ -35,7 +35,7 @@ cont = json.loads(re.search(r'"cont":(\{.*?\}),"W"', g).group(1))
 REG = {"K": [-11733.299804688, -19733.2109375, 12799.900390625, 17066.599609375],
        "E": [-16000.0, -19199.900390625, 7466.6000976562, 16000.0]}
 PPU = 32       # pixels a map unit (the minimap tiles are about 14; the pictures hold about 60)
-QUALITY = 90
+LOSSLESS = dict(lossless=True, quality=100, method=6)   # the game's pixels exactly (WebP lossless)
 # a picture with a fault baked into the game's own file, cleared in a box of its pixels (x0, y0, x1, y1), as OpenMap
 # mends it (its MEND, tools/map-caves/minimap.py): md_mushroomcave08's 215101 has an opaque white block over its
 # tunnel's mouth. CaveMinimap.lua names it  M .. "215101"
@@ -73,7 +73,7 @@ for x in caves:
     if not box: continue
     im = im.crop(box); U0 += box[0] / PPU; V0 += box[1] / PPU
     name = f"{c.lower()}{n[c]}"; n[c] += 1
-    im.save(out / f"{name}.webp", quality=QUALITY, method=6)
+    im.save(out / f"{name}.webp", **LOSSLESS)
     area = sum(1 for a in im.getchannel("A").tobytes() if a > 128) / PPU / PPU   # the ground it lies over (map units^2)
     listed.append([f"caves/{name}.webp", round(U0, 3), round(V0, 3), round(im.width / PPU, 3), round(im.height / PPU, 3), round(area)])
 print("caves", len(listed), "size", sum(p.stat().st_size for p in out.glob("*.webp")) // 1024, "KB")

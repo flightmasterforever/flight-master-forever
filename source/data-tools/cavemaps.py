@@ -33,7 +33,7 @@ cont = json.loads(re.search(r'"cont":(\{.*?\}),"W"', g).group(1))
 REG = {"K": [-11733.299804688, -19733.2109375, 12799.900390625, 17066.599609375],
        "E": [-16000.0, -19199.900390625, 7466.6000976562, 16000.0]}
 SKIP = {34, 35}
-QUALITY = 90
+LOSSLESS = dict(lossless=True, quality=100, method=6)   # the game's pixels exactly (WebP lossless)
 EDGE = 60       # pixels of the 1002 x 668 picture
 
 def unit(c, X, Y):
@@ -68,7 +68,7 @@ for mid, name, cn, x0, y0, x1, y1, tiles in sorted(first.values(), key=lambda r:
     bu, bv = u0 + box[0] / 1002 * W, v0 + box[1] / 668 * H
     bw, bh = art.width / 1002 * W, art.height / 668 * H
     area = sum(1 for a in art.getchannel("A").tobytes() if a > 128) * (W / 1002) * (H / 668)
-    art.save(out / f"m{mid}.webp", quality=QUALITY, method=6)
+    art.save(out / f"m{mid}.webp", **LOSSLESS)
     listed.append([f"caves/m{mid}.webp", round(bu, 3), round(bv, 3), round(bw, 3), round(bh, 3), round(area)])
     print(mid, name, c, round(W, 1), round(H, 1), round(area))
 m = re.search(r'"caves":(\[\[.*?\]\]),', g)

@@ -4,7 +4,7 @@
 //
 // These were SVG filters drawn live on every redraw, which is slow on phones. Renders them once, exactly as the app
 // drew them, into docs/icons/boat-glow.png, docs/icons/zeppelin-glow.png and docs/isle-baked.png (then saved as
-// isle-baked.webp, quality 85, with Pillow).
+// isle-baked.webp, lossless, with Pillow).
 const {chromium}=require("playwright");const fs=require("fs"),path=require("path");
 const docs=path.resolve(__dirname,"../../docs");
 const g=fs.readFileSync(path.resolve(__dirname,"../src/gdata.js"),"utf8");

@@ -76,7 +76,7 @@ for c in range(3):
 out = np.clip(out, 0, 255).astype(np.uint8)
 res = Image.fromarray(np.dstack([out, m]), "RGBA")
 (repo / "docs" / "gaps").mkdir(exist_ok=True)
-res.save(repo / "docs" / "gaps" / "gilneas.webp", quality=90, method=6)
+res.save(repo / "docs" / "gaps" / "gilneas.webp", lossless=True, quality=100, method=6)
 entry = [["gaps/gilneas.webp", round(x0, 3), round(y0, 3), round(x1 - x0, 3), round(y1 - y0, 3)]]
 g = re.sub(r'"gaps":\[\[.*?\]\],', "", g)
 g = g.replace('"caves":', f'"gaps":{json.dumps(entry, separators=(",", ":"))},"caves":', 1)
