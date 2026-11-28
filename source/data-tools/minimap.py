@@ -30,7 +30,7 @@ cont = json.loads(re.search(r'"cont":(\{.*?\}),"W"', g).group(1))
 hires = json.loads(re.search(r'"hires3":(\[\[.*?\]\])', g).group(1))
 T = 1600 / 3  # yards per map tile
 P = 1024 / 292.57  # hires3 pixels per map unit
-QUALITY = 90
+LOSSLESS = dict(lossless=True, quality=100, method=6)   # the game's pixels exactly (WebP lossless)
 
 # the continent maps' world regions (Kalimdor 1414, Eastern Kingdoms 1415): the same transform the flight data uses
 reg = {}
@@ -150,7 +150,7 @@ def tile(line):
     if an.max() < 8: return "sea"
     f = f"minimap/{c.lower()}_{col}_{row}.webp"
     if an.min() < 250: im.putalpha(a)
-    im.save(repo / "docs" / f, "webp", quality=QUALITY, method=6)
+    im.save(repo / "docs" / f, "webp", **LOSSLESS)
     return [f, round(ux0, 3), round(uy0, 3), round(ux1 - ux0, 3), round(uy1 - uy0, 3)]
 
 if __name__ == "__main__":

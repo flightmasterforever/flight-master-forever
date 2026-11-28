@@ -150,7 +150,7 @@ for name, d in info.items():
     bb = m.point(lambda v: 255 if v > 8 else 0).getbbox()
     if not bb: continue
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("'", "")).strip("-")
-    img.crop(bb).save(docs / "zones" / f"{slug}.webp", "WEBP", quality=88, method=6)
+    img.crop(bb).save(docs / "zones" / f"{slug}.webp", "WEBP", lossless=True, quality=100, method=6)
     sx, sy = w / ZW, h / ZH
     out.append([f"zones/{slug}.webp", round(x + bb[0] * sx, 2), round(y + bb[1] * sy, 2), round((bb[2] - bb[0]) * sx, 2), round((bb[3] - bb[1]) * sy, 2)])
     print(f"{name:22s} {ZW / w / P:.2f}x detail, covers {np.mean(np.asarray(m) > 128):.0%} of its map")

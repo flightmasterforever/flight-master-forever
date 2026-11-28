@@ -30,4 +30,4 @@ const deep=near+`<rect width="${MW}" height="${MH}" fill="url(#seaP2)" mask="url
       fs.writeFileSync(path.join(out,`${name}_${r}_${c}.png`),await p.screenshot({omitBackground:true}));n++}
     await p.close()}
   fs.unlinkSync(tmp);await b.close();console.log("tiles",n)})();
-// to-webp (Python, Pillow): for f in docs/bake/*.png: Image.open(f).save(f[:-4]+".webp","WEBP",quality=80,method=6)
+// to-webp (Python, Pillow): for f in docs/bake/*.png: Image.open(f).save(f[:-4]+".webp","WEBP",lossless=True,quality=100,method=6)
