@@ -278,7 +278,10 @@ const BT=512;/* baked tile size, in map units */
 function draw(){
   const pw=(svg.clientWidth-2*OX)||900,ph=(svg.clientHeight-2*OY)||600;const k=Math.max(vb.w/pw,vb.h/ph);
   const route=routes[ri];const onRoute=new Set(route?route.nodes:[]);
-  const hop=k<2.4?Math.min(1,(2.4-k)/0.7):0;
+  // the detailed art takes over from the small world map (1002 pixels across the whole sheet, a third of a pixel a map
+  // unit) by screen pixels, not zoom alone: on sharp screens (phones, tablets, Retina laptops) the world map would be
+  // stretched up to 4x at the opening view. On a 1x screen this is the same switch as before (fully in at k 1.7)
+  const hq=(window.devicePixelRatio||1)/k,hop=hq>0.42?Math.min(1,(hq-0.42)/0.17):0;
   // a soft shadow under the parchment, so it reads as a sheet lying on the desk (stacked rings: cheap to pan)
   let s="";for(let k=6;k>=1;k--)s+=`<rect x="${-k*7}" y="${-k*7+10}" width="${MW+k*14}" height="${MH+k*14}" rx="${k*9}" fill="#000" opacity="${.045}"/>`;
   s+=`<image href="azeroth.jpg" x="0" y="0" width="${MW}" height="${MH}" preserveAspectRatio="none"/>`;
@@ -580,10 +583,15 @@ const fitRoute=()=>{const r=routes[ri];if(r&&r.nodes&&r.nodes.length)fit(r.nodes
 let homeW=MW,fitW=0;const maxW=()=>Math.max(homeW,fitW);
 const FILL=true;
 const homeView=()=>{const r=screenBox();const wide=document.body.classList.contains("search")&&innerWidth>700;const card=wide?{right:-8,height:0}:document.querySelector(".card").getBoundingClientRect();const narrow=innerWidth<=700;
-  // phones open on your faction's home continent (Alliance: Eastern Kingdoms, Horde: Kalimdor), and the map always
-  // fills the screen; bigger screens show all the land
-  const half=o=>fac=="A"?o.x>MW/2:o.x<MW/2;
-  const pts=Object.values(N).filter(o=>!narrow||!FILL||half(o));let x0=Math.min(...pts.map(o=>o.x)),x1=Math.max(...pts.map(o=>o.x)),y0=Math.min(...pts.map(o=>o.y)),y1=Math.max(...pts.map(o=>o.y));
+  // phones and upright tablets open on your faction's home continent (Alliance: Eastern Kingdoms, Horde: Kalimdor),
+  // and the map always fills the screen; bigger screens show all the land
+  // (Zephras Isle lies in the sky over the middle of the sheet, so it's left out of a continent's fit: it pulled the
+  // Horde view off Kalimdor)
+  const onIsle=o=>G.isle&&o.x>=G.isle[0]&&o.x<=G.isle[0]+G.isle[2]&&o.y>=G.isle[1]&&o.y<=G.isle[1]+G.isle[3];
+  const half=o=>!onIsle(o)&&(fac=="A"?o.x>MW/2:o.x<MW/2);
+  // tablets held upright too: their whole-land view is mostly the empty sea between the continents
+  const tall=!narrow&&r.height>r.width*1.1;
+  const pts=Object.values(N).filter(o=>(!narrow&&!tall)||!FILL||half(o));let x0=Math.min(...pts.map(o=>o.x)),x1=Math.max(...pts.map(o=>o.x)),y0=Math.min(...pts.map(o=>o.y)),y1=Math.max(...pts.map(o=>o.y));
   const m=60;x0-=m;x1+=m;y0-=m;y1+=m;const cw=x1-x0,chh=y1-y0;
   const pad=narrow?12:28;const freeW=(narrow?r.width:r.width-card.right-8)-pad*2,freeH=(narrow?r.height-sheetH():r.height)-pad*2;
   // fit the land, but never so far out that the desk shows past the parchment's edge: on squarer or smaller
