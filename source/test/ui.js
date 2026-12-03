@@ -50,5 +50,21 @@
     }
     F.setCh({ hearth: { A: null, H: null } });
   }
+  // dungeon and raid nicknames find the instance, in either faction, and the list names the nickname that matched
+  for (const fac of ["A", "H"]) {
+    F.setFac(fac);
+    for (const [q, want] of [["rfd", "Razorfen Downs"], ["RFK", "Razorfen Kraul"], ["vc", "The Deadmines"], ["van cleef", "The Deadmines"], ["st", "Sunken Temple"],
+      ["brd", "Blackrock Depths"], ["ubrs", "Upper Blackrock Spire"], ["zf", "Zul'Farrak"], ["mc", "Molten Core"], ["aq40", "Temple of Ahn'Qiraj"], ["onyxias", "Onyxia's Lair"]]) {
+      const r = F.searchList(q);
+      if (!r.length || r[0].name !== want) bad.push(`${fac} search "${q}" starts with ${r.length ? r[0].name : "nothing"}, not ${want}`);
+    }
+    if (F.searchList("storm")[0].name !== "Stormwind" && fac === "A") bad.push("nicknames pushed Stormwind off the top of \"storm\"");
+    if (!F.searchList("dm").some(o => o.name === "Dire Maul")) bad.push(`${fac} "dm" doesn't find Dire Maul`);
+  }
+  F.setFac("A");
+  { const inp = document.getElementById("toIn"); inp.focus(); inp.value = "vc"; inp.dispatchEvent(new Event("input"));
+    const li = document.querySelector("#toIn ~ ul li[data-i='0']");
+    if (!li || !/Deadmines/.test(li.textContent) || !li.querySelector(".aka")) bad.push("typing vc doesn't list The Deadmines with its nickname");
+    inp.value = ""; inp.blur(); }
   return { rendered: n, bad: bad.slice(0, 30), badCount: bad.length };
 })()
