@@ -508,13 +508,37 @@ function fillHearth(){$("hLegend").innerHTML=`<span><i style="background:var(--$
 function syncChar(){fillHearth();document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m==ch.mage));mageHint();$("druid").checked=ch.druid;$("gnome").checked=ch.gnome;$("questTp").hidden=fac!="H";$("gadget").checked=ch.gadget;$("ever").checked=ch.ever;charSummary()}
 
 // ---- search boxes ----
-const searchList=q=>{q=q.trim().toLowerCase();const seen=new Set();
-  const sc=o=>{if(!q)return 0;const n=o.name.toLowerCase(),z=o.zone.toLowerCase();return n.startsWith(q)?0:n.includes(q)?1:z.includes(q)?2:9};
-  return Object.values(N).filter(o=>o.f.has(fac)&&sc(o)<9).sort((a,b)=>CATO[catOf(a)]-CATO[catOf(b)]||sc(a)-sc(b)||a.name.localeCompare(b.name))
+// the names players actually type for dungeons and raids. A search that matches one of these finds the instance,
+// and the list shows which nickname matched. Spelling, case, spaces and apostrophes don't matter ("van cleef", "VanCleef")
+const ALIAS={
+  [-201]:["SFK","Shadowfang"],[-202]:["Stocks","Stockades","Stormwind Stockade"],[-203]:["VC","Van Cleef","VanCleef","DM","Deadmines"],
+  [-204]:["WC"],[-205]:["RFK","Kraul"],[-206]:["BFD"],[-207]:["Uld","Ulda"],[-208]:["Gnomer","Gnome"],
+  [-209]:["ST","Temple of Atal'Hakkar","Atal'Hakkar","Sunken"],[-210]:["RFD","Downs"],
+  [-211]:["SM","SM GY","SM Lib","SM Arm","SM Cath","Scarlet","Graveyard","Library","Armory","Cathedral"],[-212]:["ZF","Zul Farrak"],
+  [-213]:["LBRS","BRS","Blackrock Spire","Lower Spire"],[-214]:["UBRS","BRS","Blackrock Spire","Upper Spire","Rend"],
+  [-217]:["BRD","Blackrock Depths","Emperor"],[-219]:["Scholo","Sholo","Scholomance"],[-221]:["Strat","Strath","Baron","Live Strat","UD Strat"],
+  [-222]:["Mara","Princess"],[-223]:["RFC"],[-224]:["DM","DME","DMW","DMN","DM East","DM West","DM North","Tribute"],
+  [-215]:["MC","Rag","Ragnaros"],[-216]:["BWL","Nef","Nefarian"],[-218]:["Ony","Onyxia"],[-220]:["ZG","Hakkar"],
+  [-225]:["AQ20","AQ 20","RAQ","Ruins of AQ"],[-226]:["AQ40","AQ 40","TAQ","Temple of AQ","C'Thun"]};
+const norm=s=>s.toLowerCase().replace(/[’‘'`]/g,"").replace(/[^a-z0-9]+/g," ").trim(),tight=s=>s.replace(/ /g,"");
+const ALIASN={};for(const id in ALIAS)ALIASN[id]=ALIAS[id].map(a=>[a,tight(norm(a))]);
+let akaOf=new Map(); // node id -> the nickname that matched in the last search (shown in the list)
+// score: -1 a nickname typed in full, 0 the name starts with it, 1 inside the name or the start of a nickname, 2 the zone
+const searchList=q=>{q=norm(q);const qt=tight(q),seen=new Set();akaOf=new Map();
+  const sc=o=>{if(!q)return 0;const n=norm(o.name),z=norm(o.zone),al=ALIASN[o.id]||[];
+    const inName=n.includes(q)||(qt.length>3&&tight(n).includes(qt)); // the nickname is only shown when the name itself doesn't match
+    const full=al.find(a=>a[1]==qt);if(full){if(!inName)akaOf.set(o.id,full[0]);return -1}
+    if(n.startsWith(q)||n.replace(/^the /,"").startsWith(q))return 0;if(inName)return 1;
+    const part=qt.length>1&&al.find(a=>a[1].startsWith(qt));if(part){akaOf.set(o.id,part[0]);return 1}
+    return z.includes(q)?2:9};
+  const S={};for(const o of Object.values(N))if(o.f.has(fac))S[o.id]=sc(o);
+  // a category holding a nickname typed in full ("st", "dm", "mc") moves to the top, so it isn't buried under towns
+  const top=new Set(Object.keys(S).filter(id=>S[id]==-1).map(id=>catOf(N[id]))),co=o=>top.has(catOf(o))?-1:CATO[catOf(o)];
+  return Object.values(N).filter(o=>o.f.has(fac)&&S[o.id]<9).sort((a,b)=>co(a)-co(b)||S[a.id]-S[b.id]||a.name.localeCompare(b.name))
     .filter(o=>{const k=o.name+o.zone;if(seen.has(k))return false;seen.add(k);return true})};
 // a search box with a dropdown. Opening it always shows the whole list (current choice marked); typing narrows it.
 function combo(inp,ul,xb,set,cur,listFn=searchList,alwaysGroup=false){let items=[],act=0,mouseFocus=false;
-  const li=(o,i,c)=>`<li role="option" id="${ul.id}-${i}" aria-selected="false" data-i="${i}" data-c="${catOf(o)}"${c?' class="cur"':""}><span class="nm">${o.inst?`<img class="ric" src="icons/${o.raid?"raid":"dungeon"}.png" alt="">`:""}${esc(o.name)}<span class="zn">, ${esc(o.zone)}</span></span>${o.inst?`<small>${o.lv}</small>`:o.dock?"<small>dock</small>":""}</li>`;
+  const li=(o,i,c)=>`<li role="option" id="${ul.id}-${i}" aria-selected="false" data-i="${i}" data-c="${catOf(o)}"${c?' class="cur"':""}><span class="nm">${o.inst?`<img class="ric" src="icons/${o.raid?"raid":"dungeon"}.png" alt="">`:""}${esc(o.name)}<span class="zn">, ${esc(o.zone)}</span>${listFn==searchList&&akaOf.has(o.id)?`<span class="aka">“${esc(akaOf.get(o.id))}”</span>`:""}</span>${o.inst?`<small>${o.lv}</small>`:o.dock?"<small>dock</small>":""}</li>`;
   const mark=()=>ul.querySelectorAll("li[data-i]").forEach((li,i)=>li.setAttribute("aria-selected",i==act));
   const show=all=>{const q=all?"":inp.value;items=listFn(q);const c=cur(),grp=true;let h="",g=null;
     act=Math.max(0,items.findIndex(o=>c!=null&&(o.id==c||(o.name==N[c].name&&o.zone==N[c].zone))));if(q.trim())act=0;
