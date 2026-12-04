@@ -20,7 +20,9 @@ Inputs:
   <work>/Caves.lua, <work>/mask/<uiMapID>.tga      from OpenMap (above)
   <work>/blp/<FileDataID>.blp                      (468 files, 21 MB)
                                                    https://wago.tools/api/casc/<FileDataID>?download&version=1.60.1.71037
-Run:  python cavemaps.py <work>      (Pillow; run from the repository, after caves.py)
+Run:  python cavemaps.py <work>      (Pillow; run from the repository, ALWAYS right after caves.py, which drops
+      these from the list: PR #32 ran caves.py alone and the cave maps went missing from the site)
+OpenMap v0.8.16 left out Frostmane Hold (470): Blizzard's picture is of the later, rebuilt cave. It's in caves.py now.
 """
 import json, re, sys
 from pathlib import Path
