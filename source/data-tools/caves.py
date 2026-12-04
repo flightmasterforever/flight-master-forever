@@ -19,7 +19,9 @@ up as they fill the view.
 
 Inputs:
   <work>/CaveMinimap.lua          from OpenMap (above)
-  <work>/blp/<FileDataID>.blp     (1,321 files, 21 MB) https://wago.tools/api/casc/<FileDataID>?download&version=1.60.1.71037
+  <work>/blp/<FileDataID>.blp     (1,329 files, 21 MB) https://wago.tools/api/casc/<FileDataID>?download&version=1.60.1.71037
+                                  (OpenMap v0.8.16 added Frostmane Hold and the cave under Sunnyglade: 214872-214878,
+                                  8113461, fetched with version=1.60.1.71139)
 Listed in gdata.js as "caves":[[file, x, y, width, height, area it covers (map units squared)], ...]
 Run:  python caves.py <work>      (Pillow; run from the repository)
 """
