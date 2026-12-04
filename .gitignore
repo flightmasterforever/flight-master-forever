@@ -1,0 +1,3 @@
+# written by the test run (python build.py --test, test/run.py)
+source/test/index.html
+source/test/report.json
