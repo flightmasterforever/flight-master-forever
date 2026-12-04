@@ -428,18 +428,18 @@ ol.steps .t .nofp{margin-left:0}
       <li><b>Mages:</b> Teleport: Stormwind and Ironforge (Alliance) or Orgrimmar and Undercity (Horde) from level 20; Teleport: Darnassus or Thunder Bluff from level 30. Darnassus connects to Rut'theran Village through the portal at the tree's base.</li>
       <li><b>Druids:</b> Teleport: Moonglade (level 10) goes to Nighthaven. Horde druids also get a flight from Moonglade to Thunder Bluff, and Alliance druids one from Moonglade to Rut'theran Village.</li>
       <li><b>Engineers:</b> the Ultrasafe Transporter goes to Gadgetzan (Gnomish Engineering, skill 260) and the Dimensional Ripper to Everlook (Goblin Engineering, skill 260). Both can misfire, and their cooldowns aren't tracked.</li>
-      <li>Spell levels and engineering requirements are from the WoW: Forever client data (build 1.60.1.71037).</li>
+      <li>Spell levels and engineering requirements are from the WoW: Forever client data (build 1.60.1.71037, unchanged through 1.60.1.71139).</li>
     </ul>
     <h3>Boats, zeppelins and the tram</h3>
     <table class="stack"><thead><tr><th>Type</th><th>Route</th><th>Faction</th></tr></thead><tbody id="ttable"></tbody></table>
     <h3>About the data</h3>
     <ul>
-      <li>The map art, flight master positions, routes, fares and flight paths come from World of Warcraft®: Forever's game files (build 1.60.1.70959), via <a href="https://wago.tools">wago.tools</a>.</li>
+      <li>The map art, flight master positions, routes, fares and flight paths come from World of Warcraft®: Forever's game files (build 1.60.1.71037, checked against 1.60.1.71139, the newest so far), via <a href="https://wago.tools">wago.tools</a>.</li>
       <li>Flight times are estimates at about 30 yards a second along the real flight path, plus a few seconds to take off and land. Boats and zeppelins count as about 5 minutes including the wait at the dock, and the tram as about 5 minutes including the walk from each flight master. Routes are ranked by total time.</li>
       <li>Flights are booked the way the game books them, checked against routes recorded in game: if there's a direct flight to your pick, you fly it; otherwise the game takes the shortest chain of flight paths, and the stops it flies through are listed under the flight. "New flight" means land and talk to the flight master again, when that's quicker.</li>
       <li>Zephras Isle floats in Skywall, the elemental plane of air, so Blizzard gives it no spot on the world map. It's drawn at true scale in the open sky north of the Maelstrom, from its own explored map, with the skyships from the Valanaar Skydocks to Dalaran (Alterac Mountains) and Skywatcher Plateau (Mulgore).</li>
       <li>Fares are the base prices from the game's flight tables. Reputation discounts aren't applied: at Honored or above with a flight master's faction you pay less in game (Honored takes 10% off, so 6s 30c becomes 5s 67c).</li>
-      <li>Boat and zeppelin routes, docks and sailing paths come from the game's tables as compiled by the <a href="https://github.com/openmap-world/openmap">OpenMap</a> addon (MIT license), as do the dungeon and raid entrances; the explored Zul'Gurub corner of Stranglethorn Vale uses the Classic Era client's overlay, because Forever's files don't include one yet; the open-sea stretches are routed around the land. Routes to a dungeon or raid end with a ride from the nearest flight point to its entrance. The new Menethil boat runs one way: Menethil → Southshore → Auberdine → Menethil.</li>
+      <li>Boat and zeppelin routes, docks and sailing paths come from the game's tables as compiled by the <a href="https://github.com/openmap-world/openmap">OpenMap</a> addon (MIT license), as do the dungeon and raid entrances; the explored Zul'Gurub corner of Stranglethorn Vale uses the Classic Era client's overlay, because Forever's files don't include one yet; the open-sea stretches are routed around the land. Routes to a dungeon or raid end with a run from the nearest flight point to its entrance. The new Menethil boat runs one way: Menethil → Southshore → Auberdine → Menethil.</li>
       <li>Inn towns without a flight master (Goldshire, Kharanos, Dolanaar, Razor Hill, Bloodhoof Village, Brill) are placed from their in-game map coordinates, and the run from them to the nearest flight master is estimated.</li>
       <li>Level ranges are Classic's, except the announced ones for the new zones (Riverglades 35–45, Shen'dralas 40–45, Mount Hyjal 60). Shen'dralas has no flight master yet; Powderfuse Port's are in the files but not active.</li>
       <li>The detailed map is built from every zone's fully discovered in-game map.</li>
@@ -450,7 +450,7 @@ ol.steps .t .nofp{margin-left:0}
       <li>World of Warcraft, Warcraft and Blizzard Entertainment are trademarks or registered trademarks of Blizzard Entertainment, Inc., in the U.S. and/or other countries. Map art, icons and faction crests © Blizzard Entertainment, Inc.</li>
       <li>Inspired by <a href="https://classictinker.com/flight-master/">Classic Tinker's Flight Master</a>, whose route planner and layout this follows.</li>
       <li>Game data read from the WoW: Forever client files via <a href="https://wago.tools">wago.tools</a>.</li>
-      <li>Boat, zeppelin and skyship docks and sailing paths, dungeon and raid entrance positions, and the caves and tunnels shown up close (where the game's own minimap pictures and cave maps go, and the cave maps' outlines), where the game's own Gilneas map goes, come from <a href="https://github.com/openmap-world/openmap">OpenMap</a>, used under the MIT license:
+      <li>Boat, zeppelin and skyship docks and sailing paths; dungeon and raid entrance positions; where the game's own pictures of the caves, tunnels and the Ironforge and Undercity interiors go up close, and the cave maps' outlines; and where the game's own Gilneas map goes: all from <a href="https://github.com/openmap-world/openmap">OpenMap</a>, used under the MIT license:
         <details class="mitlic"><summary>OpenMap license (MIT)</summary><pre>MIT License
 
 Copyright (c) 2026 OpenMap contributors
@@ -1118,10 +1118,15 @@ function sheet(m){sheetMode=m;const on=phone.matches;card.classList.toggle("peek
 function syncSheet(){const ok=from!=null&&to!=null&&from!=to&&routes.length&&!routes[0].none,n=ok?routes.length-1:0;
   $("sheetMore").textContent=ok?(n?`Steps and ${n} more option${n>1?"s":""}`:"Steps and travel extras"):"Your character and travel extras";measurePeek()}
 
+// the About table's name for a boat or zeppelin line: "Booty Bay - Ratchet" -> "Booty Bay ↔ Ratchet". The game's own
+// names for a few lines don't say where they go ("Menethil Ships", "Orgrimmar Zepplins"), so those list their ends
+const tName=r=>{if(r.includes(" - ")||!G.trans.some(t=>t[1]==r))return r.replace(/ - /g," ↔ ");const seen=[];
+  for(const t of G.trans)if(t[1]==r&&N[t[3]]&&N[t[4]]){const s=[t[3],t[4]].map(id=>N[id].name).sort().join(" ↔ ");if(!seen.includes(s))seen.push(s)}
+  return seen.join(", ")};
 function renderStatic(){
   $("legend").innerHTML=`<span><i style="background:var(--${fac})"></i>${fac=="A"?"Alliance":"Horde"}</span><span><i class="fB"></i>Both factions</span><span><img class="lic" src="icons/dungeon.png" alt="">Dungeon</span><span><img class="lic" src="icons/raid.png" alt="">Raid</span><span><svg class="lnew" width="30" height="12" viewBox="0 0 30 12" aria-hidden="true"><line x1="1" y1="6" x2="21" y2="6" stroke="var(--new)" stroke-width="2.4" stroke-linecap="round"/><circle cx="23" cy="6" r="4.2" fill="#3a2a12" stroke="var(--new)" stroke-width="2"/></svg>New in Forever</span><span><img class="lic" src="icons/boat-m.png" alt="">Boat</span><span><img class="lic" src="icons/zeppelin-m.png" alt="">Zeppelin</span>`;
   const rows=[],seen=new Set();for(const t of [...G.trans,["Tram","Deeprun Tram","A"]]){if(seen.has(t[1]))continue;seen.add(t[1]);rows.push(t)}
-  $("ttable").innerHTML=rows.map(t=>`<tr><td>${t[0]}${NEWR.has(t[1])?` <span class="badge" style="background:var(--new);color:#1b1b1b">New</span>`:""}</td><td>${esc(t[1]).replace(/ - /g," ↔ ")}${t[1]==LOOP?" (one-way loop: Menethil → Southshore → Auberdine → Menethil)":""}${t[0]=="Skyship"?" (Zephras Isle floats in Skywall; it's drawn north of the Maelstrom)":""}</td><td>${t[2]=="AH"?"Both":t[2]=="A"?"Alliance":"Horde"}</td></tr>`).join("")}
+  $("ttable").innerHTML=rows.map(t=>`<tr><td>${t[0]}${NEWR.has(t[1])?` <span class="badge" style="background:var(--new);color:#1b1b1b">New</span>`:""}</td><td>${esc(tName(t[1]))}${t[1]==LOOP?" (one-way loop: Menethil → Southshore → Auberdine → Menethil)":""}${t[0]=="Skyship"?" (Zephras Isle floats in Skywall; it's drawn north of the Maelstrom)":""}</td><td>${t[2]=="AH"?"Both":t[2]=="A"?"Alliance":"Horde"}</td></tr>`).join("")}
 const linkFor=()=>{const p=new URLSearchParams({f:fac});const sl=id=>slug(N[id].name).replace(/^-|-$/g,"");if(from!=null)p.set("from",sl(from));if(to!=null)p.set("to",sl(to));vias.forEach(v=>{if(v!=null)p.append("via",sl(v))});avoid.forEach(v=>p.append("avoid",sl(v)));cool.forEach(l=>p.append("cd",slug(l).replace(/^-|-$/g,"")));return p.toString()};
 const syncLink=()=>{const has=from!=null||to!=null;$("shareRow").hidden=!(from!=null&&to!=null);
   try{history.replaceState(null,"",has?"?"+linkFor():location.pathname)}catch(e){}};

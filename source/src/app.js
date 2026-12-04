@@ -638,10 +638,15 @@ function sheet(m){sheetMode=m;const on=phone.matches;card.classList.toggle("peek
 function syncSheet(){const ok=from!=null&&to!=null&&from!=to&&routes.length&&!routes[0].none,n=ok?routes.length-1:0;
   $("sheetMore").textContent=ok?(n?`Steps and ${n} more option${n>1?"s":""}`:"Steps and travel extras"):"Your character and travel extras";measurePeek()}
 
+// the About table's name for a boat or zeppelin line: "Booty Bay - Ratchet" -> "Booty Bay ↔ Ratchet". The game's own
+// names for a few lines don't say where they go ("Menethil Ships", "Orgrimmar Zepplins"), so those list their ends
+const tName=r=>{if(r.includes(" - ")||!G.trans.some(t=>t[1]==r))return r.replace(/ - /g," ↔ ");const seen=[];
+  for(const t of G.trans)if(t[1]==r&&N[t[3]]&&N[t[4]]){const s=[t[3],t[4]].map(id=>N[id].name).sort().join(" ↔ ");if(!seen.includes(s))seen.push(s)}
+  return seen.join(", ")};
 function renderStatic(){
   $("legend").innerHTML=`<span><i style="background:var(--${fac})"></i>${fac=="A"?"Alliance":"Horde"}</span><span><i class="fB"></i>Both factions</span><span><img class="lic" src="icons/dungeon.png" alt="">Dungeon</span><span><img class="lic" src="icons/raid.png" alt="">Raid</span><span><svg class="lnew" width="30" height="12" viewBox="0 0 30 12" aria-hidden="true"><line x1="1" y1="6" x2="21" y2="6" stroke="var(--new)" stroke-width="2.4" stroke-linecap="round"/><circle cx="23" cy="6" r="4.2" fill="#3a2a12" stroke="var(--new)" stroke-width="2"/></svg>New in Forever</span><span><img class="lic" src="icons/boat-m.png" alt="">Boat</span><span><img class="lic" src="icons/zeppelin-m.png" alt="">Zeppelin</span>`;
   const rows=[],seen=new Set();for(const t of [...G.trans,["Tram","Deeprun Tram","A"]]){if(seen.has(t[1]))continue;seen.add(t[1]);rows.push(t)}
-  $("ttable").innerHTML=rows.map(t=>`<tr><td>${t[0]}${NEWR.has(t[1])?` <span class="badge" style="background:var(--new);color:#1b1b1b">New</span>`:""}</td><td>${esc(t[1]).replace(/ - /g," ↔ ")}${t[1]==LOOP?" (one-way loop: Menethil → Southshore → Auberdine → Menethil)":""}${t[0]=="Skyship"?" (Zephras Isle floats in Skywall; it's drawn north of the Maelstrom)":""}</td><td>${t[2]=="AH"?"Both":t[2]=="A"?"Alliance":"Horde"}</td></tr>`).join("")}
+  $("ttable").innerHTML=rows.map(t=>`<tr><td>${t[0]}${NEWR.has(t[1])?` <span class="badge" style="background:var(--new);color:#1b1b1b">New</span>`:""}</td><td>${esc(tName(t[1]))}${t[1]==LOOP?" (one-way loop: Menethil → Southshore → Auberdine → Menethil)":""}${t[0]=="Skyship"?" (Zephras Isle floats in Skywall; it's drawn north of the Maelstrom)":""}</td><td>${t[2]=="AH"?"Both":t[2]=="A"?"Alliance":"Horde"}</td></tr>`).join("")}
 const linkFor=()=>{const p=new URLSearchParams({f:fac});const sl=id=>slug(N[id].name).replace(/^-|-$/g,"");if(from!=null)p.set("from",sl(from));if(to!=null)p.set("to",sl(to));vias.forEach(v=>{if(v!=null)p.append("via",sl(v))});avoid.forEach(v=>p.append("avoid",sl(v)));cool.forEach(l=>p.append("cd",slug(l).replace(/^-|-$/g,"")));return p.toString()};
 const syncLink=()=>{const has=from!=null||to!=null;$("shareRow").hidden=!(from!=null&&to!=null);
   try{history.replaceState(null,"",has?"?"+linkFor():location.pathname)}catch(e){}};
