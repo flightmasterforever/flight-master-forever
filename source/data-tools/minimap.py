@@ -16,6 +16,7 @@ Inputs, all from the WoW: Forever client (build 1.60.1.71037) via wago.tools:
   <work>/fid/<FileDataID>.blp     https://wago.tools/api/casc/<FileDataID>?download&version=1.60.1.71037
   <work>/db/UiMapAssignment.csv   https://wago.tools/db2/UiMapAssignment/csv?build=1.60.1.71037
 Run:  python minimap.py <work>          (Pillow; run from the repository)
+Then: python minimap-cleanup.py         (hides the black sea along some coasts and hand-picked unfinished blocks)
 """
 import csv, json, re, sys
 from pathlib import Path
