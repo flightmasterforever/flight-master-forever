@@ -2,12 +2,18 @@
 <html lang="en-US">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Flight paths, boats, zeppelins and teleports for WoW: Forever on one map. Pick a start and destination and get the fastest route, with times and fares.">
 <link rel="canonical" href="https://flightmasterforever.com/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- Add to Home Screen: opens full screen like an app, with the map running up under the status bar -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flight Master">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#16294a">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
@@ -34,6 +40,8 @@
   --bA:light-dark(rgba(112,184,232,.6),rgba(112,184,232,.24));--bH:light-dark(rgba(232,116,108,.5),rgba(232,116,108,.24));--bB:light-dark(rgba(243,214,162,.8),rgba(243,214,162,.2));
   --bDr:light-dark(rgba(255,125,10,.38),rgba(255,125,10,.22));--bDg:light-dark(rgba(34,139,34,.3),rgba(70,170,70,.22));--bR:light-dark(rgba(55,55,55,.24),rgba(170,170,170,.16));
   --hov:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.1));--new:#e0a526;--route:#ffbf1f;--gold:light-dark(#9a6a00,#f0c14b)}
+/* the notch, Dynamic Island and home bar (the page runs edge to edge: viewport-fit=cover). Zero on most screens */
+:root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden}
@@ -205,9 +213,9 @@ ol.steps .t{color:var(--mute);font-size:14px}
 .fan{margin:0;padding:0 16px 14px;font-size:11.5px;line-height:1.4;color:var(--mute);opacity:.85}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;line-height:1.35;padding:6px 16px 12px;font-size:13px;color:var(--mute)}
 .linkbtn{border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;padding:4px 0}
-.ctl{position:fixed;right:16px;bottom:16px;display:grid;gap:6px;z-index:4}
+.ctl{position:fixed;right:calc(16px + var(--sar));bottom:calc(16px + var(--sab));display:grid;gap:6px;z-index:4}
 .ctl button{width:44px;height:44px;border-radius:12px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25)}
-.legend{position:fixed;right:72px;bottom:16px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px;z-index:3;max-width:calc(100% - 480px)}
+.legend{position:fixed;right:calc(72px + var(--sar));bottom:calc(16px + var(--sab));background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px;z-index:3;max-width:calc(100% - 480px)}
 .legend .lic{width:19px;height:19px;margin:-5px 3px -4px -2px;vertical-align:middle}
 .sugg .ric{width:20px;height:20px;margin:-4px 5px -5px -3px;vertical-align:middle}
 .pop .pic{width:22px;height:22px;vertical-align:middle;margin:-3px 4px 0 0}
@@ -226,7 +234,7 @@ ol.steps .t{color:var(--mute);font-size:14px}
 i.fB{background:var(--B)!important;box-shadow:inset 0 0 0 1.5px var(--Bline)}
 .money{white-space:nowrap;display:inline-flex;gap:.35em;align-items:center}.coin{display:inline-flex;align-items:center;gap:1px;font-variant-numeric:tabular-nums}.coin img{width:1em;height:1em;flex:none;position:relative;top:.08em}
 .badge{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;color:#fff;margin-right:4px}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal))}
 .modal[hidden]{display:none}
 .sheet{background:var(--panel);color:var(--ink);border-radius:16px;max-width:760px;width:100%;max-height:calc(100% - 32px);overflow:auto;padding:20px 24px;border:1px solid var(--rule)}
 .sheet h2{font-family:var(--sys);font-weight:800;font-size:22px;margin:0 0 8px}.sheet h3{margin:18px 0 6px;font-size:17px}
@@ -238,8 +246,8 @@ i.fB{background:var(--B)!important;box-shadow:inset 0 0 0 1.5px var(--Bline)}
 @media(prefers-reduced-motion:reduce){.rline{animation:none}}
 @media(max-width:700px){
   .card{top:auto;bottom:0;left:0;right:0;width:auto;max-height:58%;border-radius:16px 16px 0 0}
-  .ctl{top:12px;bottom:auto;right:12px}.legend{display:none}
-  .pop{left:12px!important;right:12px;width:auto;top:12px!important}
+  .ctl{top:calc(12px + var(--sat));bottom:auto;right:calc(12px + var(--sar))}.legend{display:none}
+  .pop{left:12px!important;right:12px;width:auto;top:calc(12px + var(--sat))!important}
 }
 
 /* faction themes: Alliance = Stormwind blue and gold, Horde = Orgrimmar red and bronze */
@@ -277,7 +285,7 @@ i.fB{background:var(--B)!important;box-shadow:inset 0 0 0 1.5px var(--Bline)}
 
 /* bigger screens: the panel is a card inset from the left edge, full height, with the map showing around it */
 @media (min-width:701px){
-.card{top:12px;left:12px;bottom:12px;width:380px;max-height:none}
+.card{top:calc(12px + var(--sat));left:calc(12px + var(--sal));bottom:calc(12px + var(--sab));width:380px;max-height:none}
 .head .close{flex:none;width:32px;height:32px;margin-left:2px;border:0;border-radius:50%;background:rgba(0,0,0,.25);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .head .close:hover{background:rgba(0,0,0,.4)}
 /* on arrival (nothing chosen yet) the panel is one floating search box: logo, search, faction switch. Choosing a place
@@ -310,12 +318,14 @@ body.search .crests button[aria-pressed=true] img{filter:drop-shadow(0 0 1px #00
 
 /* phones: the panel is a bottom sheet (see "phone layout" in the app). Pulled down it shows From/To and the chosen
    route; pulled up, the steps, the other options, then your character folded into one row */
+/* opened from the Home Screen, the map runs up under the clock and battery: a soft shade keeps them readable */
+@media (display-mode:standalone){body::after{content:"";position:fixed;left:0;right:0;top:0;height:calc(var(--sat) + 12px);background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,0));pointer-events:none;z-index:30}}
 .grab,.chartog,.sheetmore{display:none}
 @media (max-width:700px){
-  .card{display:flex;flex-direction:column;max-height:calc(100% - 64px);box-shadow:0 -6px 24px rgba(0,0,0,.35);overscroll-behavior:contain}
+  .card{display:flex;flex-direction:column;max-height:calc(100% - 64px - var(--sat));padding-bottom:var(--sab);box-shadow:0 -6px 24px rgba(0,0,0,.35);overscroll-behavior:contain}
   .card>*{flex:none}
   .card.peek{overflow:hidden;max-height:62%}
-  .card.full{height:calc(100% - 64px)}
+  .card.full{height:calc(100% - 64px - var(--sat))}
   .card.dragging{overflow:hidden;will-change:transform}
   /* phones: nothing on the map animates on its own (the route's marching dashes would repaint the whole map every
      frame), the panel is opaque instead of blurring the map behind it, and the map keeps its own graphics layer */
