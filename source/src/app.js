@@ -157,7 +157,7 @@ let vias=[];/* stops on the way, in order (null: a stop row not filled in yet) *
 // flight points the player said they don't have, for this trip only ("Not learned?" in the directions).
 // They're cleared when the trip changes. You still learn a flight point by talking to its flight master, so the place
 // you start from always counts as learned, and a destination you don't have is reached on foot from a nearby one
-let avoid=new Set(),avoidKey="";
+let avoid=new Set(),avoidKey="",nlOpen=false;/* nlOpen: the "Not learned?" links are showing */
 // items with a cooldown the player says they can't use right now ("On cooldown?" on the step), also for this trip only
 const COOL=["Hearthstone","Ultrasafe Transporter: Gadgetzan","Dimensional Ripper - Everlook"];let cool=new Set();
 const tripKey=()=>[from,to,...vias].filter(v=>v!=null).sort((a,b)=>a-b).join(",");
@@ -475,7 +475,8 @@ function renderRoutes(){const box=$("routes");
   const X=`<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
   const chips=(avoid.size?`<div class="avoid" role="group" aria-label="Flight points left out of this trip"><span class="avl">Not learned:</span>${[...avoid].map(id=>`<button class="chip" data-un="${id}" aria-label="I have ${esc(N[id].name)} after all"><span>${esc(N[id].name)}</span>${X}</button>`).join("")}</div>`:"")+
     (cool.size?`<div class="avoid" role="group" aria-label="Left out of this trip: on cooldown"><span class="avl">On cooldown:</span>${[...cool].map(l=>`<button class="chip" data-uc="${esc(l)}" aria-label="${esc(l)} is ready after all"><span>${esc(l.split(/: | - /)[0])}</span>${X}</button>`).join("")}</div>`:"");
-  const wire=()=>{box.querySelectorAll("[data-no],[data-un],[data-cd],[data-uc]").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=b.dataset,add=d.no!=null||d.cd!=null;
+  const wire=()=>{box.querySelectorAll("[data-nl]").forEach(b=>b.onclick=e=>{e.stopPropagation();nlOpen=!nlOpen;renderRoutes();const t=box.querySelector("[data-nl]");if(t)t.focus({preventScroll:true})});
+  box.querySelectorAll("[data-no],[data-un],[data-cd],[data-uc]").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=b.dataset,add=d.no!=null||d.cd!=null;
       if(d.no!=null)avoid.add(+d.no);else if(d.un!=null)avoid.delete(+d.un);else if(d.cd!=null)cool.add(d.cd);else cool.delete(d.uc);update(true);
       // keep the keyboard where it was: on the new chip, or back on the panel after one is removed
       const f=add?box.querySelector(d.no!=null?`[data-un="${d.no}"]`:`[data-uc="${CSS.escape(d.cd)}"]`):box.querySelector("[data-un],[data-uc]")||box.querySelector("[data-no],[data-cd]");if(f)f.focus({preventScroll:true})})};
@@ -497,11 +498,19 @@ function renderRoutes(){const box=$("routes");
     const one=st.length==1;
     // "Not learned?" on each flight point the trip flies to or through (not the start: you learn it there)
     const no=id=>id!=from&&N[id].fp&&!avoid.has(id)?`<button class="nofp" data-no="${id}" aria-label="I haven't learned ${esc(N[id].name)}">Not learned?</button>`:"";
-    const list=i==ri&&!(one&&!(st[0].via||[]).length&&!(st[0].kind=="fly"&&no(st[0].b))&&!COOL.includes(st[0].label))?`<ol class="steps">${st.map((s,k)=>`<li${s.via&&s.via.length?' class="via"':""}><span class="num">${k+1}</span><div><span class="sic">${icon(s)}</span>${
-      s.kind=="fly"?`Fly to ${nz(s.b)}${no(s.b)}${s.via.length?`<ul class="hops" aria-label="Flies through">${s.via.map(v=>`<li>${nm(v)}${no(v)}</li>`).join("")}</ul>`:""}${one?"":`<div class="t">${fmtT(s.t)}${s.rebook?" · new flight":""}</div>`}`:
+    // the steps read from start to finish: the start with a ring, one number per step, the last number in the red
+    // destination pin (like the From/To boxes and the map). A flight's stops fold into "via X, Y +N more";
+    // "Not learned?" links stay hidden until "Haven't learned one of these?" is tapped (nlOpen), which also lists the stops.
+    const n=st.length,more=v=>v.length?`<span class="vsum"> · via ${v.slice(0,2).map(nm).join(", ")}${v.length>2?` +${v.length-2} more`:""}</span>`:"";
+    const badge=k=>k==n-1?`<span class="pin" aria-hidden="true"><b>${k+1}</b></span>`:`<span class="num">${k+1}</span>`;
+    const show=i==ri&&!(one&&!(st[0].via||[]).length&&!(st[0].kind=="fly"&&no(st[0].b))&&!COOL.includes(st[0].label));
+    const body=show?st.map((s,k)=>`<li>${badge(k)}<div><span class="sic">${icon(s)}</span>${
+      s.kind=="fly"?`Fly to ${nz(s.b)}${no(s.b)}${s.via.length?`<ul class="hops" aria-label="Flies through">${s.via.map(v=>`<li>${nm(v)}${no(v)}</li>`).join("")}</ul>`:""}<div class="t">${fmtT(s.t)}${s.rebook?" · new flight":""}${more(s.via)}</div>`:
       s.kind=="ride"?`${s.label} to ${nz(s.b)}<div class="t">5 min${s.route==LOOP?" · one-way loop":""}</div>`:
       s.kind=="tele"?(s.label==TRANSPONDER?`Teleporter to ${nz(s.b)}<div class="t">&lt;1 min</div>`:`${esc(s.label)}${s.label=="Hearthstone"?` to ${nz(s.b)}`:""}<div class="t">10 sec cast${COOL.includes(s.label)?` · <button class="nofp" data-cd="${esc(s.label)}" aria-label="${esc(s.label)} is on cooldown">On cooldown?</button>`:""}</div>`):
-      `${s.label=="portal"?"Take the portal":"Run"} to ${nz(s.b)}<div class="t">${fmtT(s.t)}</div>`}</div></li>${s.stopEnd?`<li class="stopmark"><span class="smk"></span><div>Stop at ${nz(s.b)}</div></li>`:""}`).join("")}</ol>`:"";
+      `${s.label=="portal"?"Take the portal":"Run"} to ${nz(s.b)}<div class="t">${fmtT(s.t)}</div>`}</div></li>${s.stopEnd?`<li class="stopmark"><span class="smk"></span><div>Stop at ${nz(s.b)}</div></li>`:""}`).join(""):"";
+    const nls=show&&/data-no=/.test(body);
+    const list=show?`<ol class="steps${nls&&nlOpen?" nlopen":""}"><li class="start"><span class="ring"></span><div>${nz(from)}</div></li>${body}</ol>${nls?`<button class="nltog" data-nl aria-expanded="${nlOpen}">${nlOpen?"Done":"Haven’t learned one of these?"}</button>`:""}`:"";
     return `<div class="rcard" data-r="${i}" ${i==ri?'aria-current="true"':'role="button" tabindex="0"'}>${sum}${list}</div>`}).join("");
   if(chips)box.insertAdjacentHTML("afterbegin",chips);wire();
   box.querySelectorAll('.rcard[data-r]').forEach(el=>{const go=()=>{const i=+el.dataset.r;if(i!=ri){ri=i;renderRoutes();fitRoute();draw()}};el.onclick=go;el.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();go()}}})}
@@ -667,7 +676,7 @@ function update(refit){
   document.documentElement.dataset.fac=fac;searchMode();
   $("fA").setAttribute("aria-pressed",fac=="A");$("fH").setAttribute("aria-pressed",fac=="H");
   if(from!=null&&!vis(from))from=null;if(to!=null&&!vis(to))to=null;vias=vias.map(v=>v!=null&&!vis(v)?null:v);
-  {const k=fac+tripKey();if(k!=avoidKey){avoid.clear();cool.clear();avoidKey=k}}
+  {const k=fac+tripKey();if(k!=avoidKey){avoid.clear();cool.clear();nlOpen=false;avoidKey=k}}
   $("addRow").hidden=!(from!=null&&to!=null&&vias.length<3);
   syncInputs();solve();renderRoutes();syncChar();renderStatic();
   if(popId!=null&&!vis(popId))closePop();
