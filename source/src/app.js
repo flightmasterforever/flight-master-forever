@@ -377,7 +377,10 @@ function draw(){
 }
 
 // ---- routing ----
-function graph(opt){const g={},ex=noFrom(opt.ex);const add=(a,b,c,kind,label,cost,extra)=>{if(!(c<Infinity)||(opt.ban&&opt.ban.has(a+">"+b)))return;(g[a]||(g[a]=[])).push({b,c:opt.cheap?(cost||0)*10000+c:c,kind,label,cost,...extra})};
+// the cheaper route weighs fare against time: 1 silver saved is worth 1 extra minute (0.6 sec a copper), so it never
+// sends you round the world to save a few coppers. Shown only when it saves at least 1 silver over the fastest
+const CHEAP_W=0.6,CHEAP_MIN=100;
+function graph(opt){const g={},ex=noFrom(opt.ex);const add=(a,b,c,kind,label,cost,extra)=>{if(!(c<Infinity)||(opt.ban&&opt.ban.has(a+">"+b)))return;(g[a]||(g[a]=[])).push({b,c:opt.cheap?c+(cost||0)*CHEAP_W:c,kind,label,cost,...extra})};
   // whole flights, booked the way the game books them (confirmed against routes recorded in game):
   // a direct flight if one exists, otherwise the shortest chain by flight-path length.
   // Landing and booking again is a separate step, so the planner can still choose it when that's faster.
@@ -450,6 +453,11 @@ function solve(){routes=[];ri=0;const vs=vias.filter(v=>v!=null);if(vs.length&&f
   if(best){const need=[];for(const l of best.legs)if(l.kind=="fly")for(const id of [...(l.via||[]),l.b])if(id!=from&&id!=to&&N[id].fp&&!CAPITAL.has(id)&&!need.includes(id))need.push(id);
     for(const id of need){if(routes.length>=3)break;const ex=new Set([...avoid,id]),r=dijkstra(graph({tele:1,ride:1,ex,used:cool}));
       if(r&&!routes.some(p=>sig(p)==sig(r))){r.ex=noFrom(ex);r.why=`If you don't have ${N[id].name}`;routes.push(r)}}}
+  // a cheaper way, landing and booking again where a shorter booking costs less, second in the list
+  if(best){const c=route({tele:1,ride:1,ex:AV,used:cool,cheap:1});
+    if(c&&c.fare<=best.fare-CHEAP_MIN){const k=routes.findIndex(p=>sig(p)==sig(c));
+      // already listed (often an "If you don't have" backup): that one becomes the cheaper card, moved up to second
+      const r=k>0?routes.splice(k,1)[0]:k<0?c:null;if(r){if(AV&&!r.ex)r.ex=noFrom(AV);r.cheap=best.fare-r.fare;routes.splice(1,0,r);routes.length=Math.min(routes.length,3)}}}
   // and the plain booking, the one the game makes if you just pick the destination, if there's room
   const one=fly(from)&&fly(to)&&flights(noFrom(avoid)||undefined).find(f=>f.a==from&&f.b==to);
   const plain=one&&{nodes:[from,...one.via,to],legs:[{a:from,b:to,kind:"fly",label:"",cost:one.cost,t:one.t+8,via:one.via}],total:one.t+8,fare:one.cost,ex:noFrom(avoid)};
@@ -476,7 +484,9 @@ function renderRoutes(){const box=$("routes");
   // a destination with its zone, as the game names it: "Booty Bay, Stranglethorn"
   const nz=id=>{const o=N[id];return `<b>${esc(o.name)}</b>${o.zone&&o.zone!=o.name?`<span class="dz">, ${esc(o.zone)}</span>`:""}`};
   const rebooks=r=>steps(r).some(s=>s.rebook);
-  const why=routes.map((r,i)=>i==0?(routes.length>1?"Fastest":""):r.why||(r.legs.length==1&&r.legs[0].kind=="fly"&&!(r.legs[0].via||[]).length&&routes.some(rebooks)?"one flight":""));
+  // colored badges tell the fastest and the cheaper way apart at a glance: a clock in the faction's color, a coin in green
+  const CLK=`<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4.5V8l2.4 1.6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
+  const why=routes.map((r,i)=>i==0?(routes.length>1?`<span class="badge fast">${CLK}Fastest</span>`:""):r.cheap?`<span class="badge cheap"><img src="icons/coin-silver.png" alt="">Cheaper</span><span class="saves">saves ${money(r.cheap)}</span>`:r.why||(r.legs.length==1&&r.legs[0].kind=="fly"&&!(r.legs[0].via||[]).length&&routes.some(rebooks)?"one flight":""));
   box.innerHTML=routes.map((r,i)=>{const st=steps(r);
     // Google Maps-style row: main way of travel, a name, why you'd pick it, then time and cost on the right
     // name a route by its stops that the other routes don't share, so two options never read the same
