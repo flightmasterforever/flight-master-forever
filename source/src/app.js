@@ -735,7 +735,10 @@ const fromLink=(()=>{try{const q=new URLSearchParams(location.search);const f=q.
   avoid=new Set(q.getAll("avoid").map(find).filter(v=>v!=null&&N[v].fp));cool=new Set(q.getAll("cd").map(v=>COOL.find(l=>slug(l).replace(/^-|-$/g,"")==v)).filter(Boolean));avoidKey=fac+tripKey();return true}catch(e){return false}})();
 $("cpTog").onclick=()=>{const t=$("cpTog");t.setAttribute("aria-expanded",t.getAttribute("aria-expanded")!="true")};
 {const head=card.querySelector(".head");let s0=null,glideT=0;
-  const fullH=()=>innerHeight-64,headH=()=>head.offsetHeight;
+  // (with the notch and home bar kept clear: the sheet stops below the status bar and its header stays above the home bar)
+  const probe=document.createElement("div");probe.style.cssText="position:fixed;visibility:hidden;pointer-events:none;padding:var(--sat) 0 var(--sab)";document.body.append(probe);
+  const safe=k=>parseFloat(getComputedStyle(probe)["padding-"+k])||0;
+  const fullH=()=>innerHeight-64-safe("top"),headH=()=>head.offsetHeight+safe("bottom");
   // while it moves, the sheet is laid out once at full height and slid up and down (no layout on every frame)
   const lift=()=>{const h=card.getBoundingClientRect().height;clearTimeout(glideT);card.style.transition="";
     card.classList.remove("peek","down");card.classList.add("dragging");card.style.height=fullH()+"px";slide(h);return h};
