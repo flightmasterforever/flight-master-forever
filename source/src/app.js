@@ -455,7 +455,9 @@ function solve(){routes=[];ri=0;const vs=vias.filter(v=>v!=null);if(vs.length&&f
       if(r&&!routes.some(p=>sig(p)==sig(r))){r.ex=noFrom(ex);r.why=`If you don't have ${N[id].name}`;routes.push(r)}}}
   // a cheaper way, landing and booking again where a shorter booking costs less, second in the list
   if(best){const c=route({tele:1,ride:1,ex:AV,used:cool,cheap:1});
-    if(c&&c.fare<=best.fare-CHEAP_MIN&&!routes.some(p=>sig(p)==sig(c))){if(AV)c.ex=noFrom(AV);c.cheap=best.fare-c.fare;routes.splice(1,0,c);routes.length=Math.min(routes.length,3)}}
+    if(c&&c.fare<=best.fare-CHEAP_MIN){const k=routes.findIndex(p=>sig(p)==sig(c));
+      // already listed (often an "If you don't have" backup): that one becomes the cheaper card, moved up to second
+      const r=k>0?routes.splice(k,1)[0]:k<0?c:null;if(r){if(AV&&!r.ex)r.ex=noFrom(AV);r.cheap=best.fare-r.fare;routes.splice(1,0,r);routes.length=Math.min(routes.length,3)}}}
   // and the plain booking, the one the game makes if you just pick the destination, if there's room
   const one=fly(from)&&fly(to)&&flights(noFrom(avoid)||undefined).find(f=>f.a==from&&f.b==to);
   const plain=one&&{nodes:[from,...one.via,to],legs:[{a:from,b:to,kind:"fly",label:"",cost:one.cost,t:one.t+8,via:one.via}],total:one.t+8,fare:one.cost,ex:noFrom(avoid)};
@@ -482,7 +484,9 @@ function renderRoutes(){const box=$("routes");
   // a destination with its zone, as the game names it: "Booty Bay, Stranglethorn"
   const nz=id=>{const o=N[id];return `<b>${esc(o.name)}</b>${o.zone&&o.zone!=o.name?`<span class="dz">, ${esc(o.zone)}</span>`:""}`};
   const rebooks=r=>steps(r).some(s=>s.rebook);
-  const why=routes.map((r,i)=>i==0?(routes.length>1?"Fastest":""):r.cheap?`Cheaper: saves ${money(r.cheap)}`:r.why||(r.legs.length==1&&r.legs[0].kind=="fly"&&!(r.legs[0].via||[]).length&&routes.some(rebooks)?"one flight":""));
+  // colored badges tell the fastest and the cheaper way apart at a glance: a clock in the faction's color, a coin in green
+  const CLK=`<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4.5V8l2.4 1.6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
+  const why=routes.map((r,i)=>i==0?(routes.length>1?`<span class="badge fast">${CLK}Fastest</span>`:""):r.cheap?`<span class="badge cheap"><img src="icons/coin-silver.png" alt="">Cheaper</span><span class="saves">saves ${money(r.cheap)}</span>`:r.why||(r.legs.length==1&&r.legs[0].kind=="fly"&&!(r.legs[0].via||[]).length&&routes.some(rebooks)?"one flight":""));
   box.innerHTML=routes.map((r,i)=>{const st=steps(r);
     // Google Maps-style row: main way of travel, a name, why you'd pick it, then time and cost on the right
     // name a route by its stops that the other routes don't share, so two options never read the same
