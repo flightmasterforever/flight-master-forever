@@ -323,18 +323,30 @@ const artPlace=(el,a)=>{const st=el.style;st.left=(a.x-artF.x0)/artF.k+"px";st.t
   if(a.sh)st.borderRadius=a.rx/artF.k+"px"};
 const artMove=()=>{if(!artF)return;const o=viewO(vb,mapBox()),S=artF.k/o.k;
   art.style.transform=`translate3d(${(artF.x0-o.x0)/o.k-OX}px,${(artF.y0-o.y0)/o.k-OY}px,0) scale(${S})`};/* the layer's corner sits OX, OY off screen, as the svg's does */
+// layers bottom to top, by file: a picture keeps its place in the stack however many others come and go (a change of
+// stacking would repaint the whole layer)
+const ART_Z=["sh","azeroth","bake/near","bake/deep","hires3","gaps","zones","cities","minimap","caves","isle"];
+const artZ=a=>a.sh?0:ART_Z.findIndex(p=>a.src.startsWith(p));
 function artSync(A,moving){const o=viewO(vb,mapBox());
   if(!moving&&(!artF||Math.abs(artF.k/o.k-1)>1e-9)){artF=o;for(const [key,el] of artEls)artPlace(el,el._a)}
-  const keep=new Set();A.forEach((a,i)=>{const key=a.sh?"sh"+a.rx:a.src+"@"+a.x+","+a.y;keep.add(key);let el=artEls.get(key);
-    if(!el){el=document.createElement(a.sh?"div":"img");if(a.sh)el.className="sh";else{el.alt="";el.decoding="async";el.draggable=false;el.src=a.src}
-      el._a=a;artPlace(el,a);art.appendChild(el);artEls.set(key,el)}
-    else if(!moving){el._a=a;artPlace(el,a)}
-    el.style.zIndex=i;if(!a.sh)el.style.opacity=a.op});
-  if(!moving)for(const [key,el] of artEls)if(!keep.has(key)){el.remove();artEls.delete(key)}
+  const keep=new Set();for(const a of A){const key=a.sh?"sh"+a.rx:a.src+"@"+a.x+","+a.y;keep.add(key);let el=artEls.get(key);
+    if(!el){el=document.createElement(a.sh?"div":"img");el._a=a;artPlace(el,a);el.style.zIndex=artZ(a);
+      if(a.sh)art.appendChild(el);
+      // a new picture goes in only once decoded (so drawing it never waits on decoding), then fades in over the
+      // ones under it, as OpenMap's do, instead of popping in
+      else{el.alt="";el.draggable=false;el.src=a.src;el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
+          el.style.willChange="opacity";el.style.transition="opacity .25s";requestAnimationFrame(()=>{el.style.opacity=el._a.op;
+            setTimeout(()=>{el.style.transition="";el.style.willChange=""},300)})};
+        art.appendChild(el);el.decode().then(show,show)}
+      artEls.set(key,el)}
+    else if(!moving){el._a=a;artPlace(el,a);if(!a.sh&&!el.style.transition)el.style.opacity=a.op}}
+  // pictures off the view are let go only once well away from it (not on every small pan)
+  if(!moving){const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)){el.remove();artEls.delete(key)}}
   artMove()}
+const artKeys=A=>new Set(A.map(a=>a.sh?"sh"+a.rx:a.src+"@"+a.x+","+a.y));
 // the map's pictures for view v at k map units a screen pixel, bottom to top. They go on their own layer (#art,
 // see artSync), not in the svg: the svg is redrawn whole, the pictures only move
-function artList(v,k){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m,my=OY*m;return !(x+w<v.x-mx||x>v.x+v.w+mx||y+h<v.y-my||y>v.y+v.h+my)};
+function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+more*v.w,my=OY*m+more*v.h;return !(x+w<v.x-mx||x>v.x+v.w+mx||y+h<v.y-my||y>v.y+v.h+my)};
   const hq=(window.devicePixelRatio||1)/k,hop=hq>0.42?Math.min(1,(hq-0.42)/0.17):0;
   // a soft shadow under the parchment, so it reads as a sheet lying on the desk (stacked rings: cheap to pan)
   for(let k=6;k>=1;k--)A.push({sh:1,x:-k*7,y:-k*7+10,w:MW+k*14,h:MH+k*14,rx:k*9});
