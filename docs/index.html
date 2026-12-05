@@ -852,8 +852,22 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
       artEls.set(key,el)}
     else if(!moving){el._a=a;artPlace(el,a);if(!a.sh&&!el.style.transition)el.style.opacity=a.op}}
   // pictures off the view are let go only once well away from it (not on every small pan)
-  if(!moving){const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)){el.remove();artEls.delete(key)}}
+  if(!moving){warm();const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)){el.remove();artEls.delete(key)}}
   artMove()}
+// once the map has been still for a moment (and the page has finished loading), fetch ahead what a pan of a
+// screen, and the next zoom in on what's on screen, would show (as OpenMap loads its next layer's files a little
+// before it hands over), so arriving there shows finished pictures. Nearest first, about WARM_KB a stop (by each
+// kind of file's usual size); none on a data-saving or slow connection
+const WARM_KB=3000,WARM_SZ={bake:1500,minimap:200,zones:500,cities:700,gaps:1000,hires3:110,caves:130};
+let warmT=0;const warmed=new Set();
+function warm(){clearTimeout(warmT);warmT=setTimeout(()=>{if(live)return;if(document.readyState!="complete"){addEventListener("load",warm,{once:true});return}
+    const c=navigator.connection;if(c&&(c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||"")))return;
+    const k=fitBox(vb,mapBox()).k,cx=vb.x+vb.w/2,cy=vb.y+vb.h/2,have=new Set([...artEls.values()].map(e=>e._a.src));
+    const deeper=(window.devicePixelRatio||1)/k<12;/* at minimap level already: nothing finer to fetch, all of it goes to pans */
+    const want=[...artList(vb,k,1),...(deeper?artList(vb,k/2.5,.5):[])].filter(a=>a.src&&!have.has(a.src)&&!warmed.has(a.src));
+    const d=a=>Math.hypot(a.x+a.w/2-cx,a.y+a.h/2-cy);want.sort((a,b)=>d(a)-d(b));let kb=0;
+    for(const a of want){if(warmed.has(a.src))continue;const sz=WARM_SZ[a.src.split("/")[0]]||500;if(kb+sz>WARM_KB)break;kb+=sz;
+      warmed.add(a.src);const im=new Image();im.fetchPriority="low";im.src=a.src}},700)}
 const artKeys=A=>new Set(A.map(a=>a.sh?"sh"+a.rx:a.src+"@"+a.x+","+a.y));
 // the map's pictures for view v at k map units a screen pixel, bottom to top. They go on their own layer (#art,
 // see artSync), not in the svg: the svg is redrawn whole, the pictures only move
