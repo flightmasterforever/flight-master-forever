@@ -818,9 +818,10 @@ $("cpTog").onclick=()=>{const t=$("cpTog");t.setAttribute("aria-expanded",t.getA
   const openChar=open=>{$("charTog").parentNode.classList.toggle("open",open);$("charTog").setAttribute("aria-expanded",open)};
   $("charTog").onclick=()=>openChar(!$("charTog").parentNode.classList.contains("open"));
   phone.addEventListener("change",()=>{margins();sheet("peek");searchMode();homeView();draw()})}
-// the margins: on phones only (large enough for most drags, small enough for the phone's graphics memory)
-const margins=()=>{const on=phone.matches;OX=on?Math.round(innerWidth*.4):0;OY=on?Math.round(innerHeight*.3):0;
-  Object.assign(svg.style,on?{left:-OX+"px",top:-OY+"px",width:`calc(100% + ${2*OX}px)`,height:`calc(100% + ${2*OY}px)`}:{left:"",top:"",width:"",height:""})};
+// the margins: large enough for most drags, small enough for a phone's graphics memory. Desktop has them too:
+// without them, every drag past a few pixels re-set the view (and repainted the whole map) five times a second
+const margins=()=>{OX=Math.round(innerWidth*(phone.matches?.4:.3));OY=Math.round(innerHeight*.3);
+  Object.assign(svg.style,{left:-OX+"px",top:-OY+"px",width:`calc(100% + ${2*OX}px)`,height:`calc(100% + ${2*OY}px)`})};
 margins();addEventListener("resize",()=>{const o=[OX,OY];margins();if(o[0]!=OX||o[1]!=OY){setVB();draw()}});
 renderVias();sheet("peek");searchMode();homeView();update(false);
 }
