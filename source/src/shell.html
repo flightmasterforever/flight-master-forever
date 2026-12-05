@@ -47,6 +47,9 @@
 html,body{margin:0;height:100%;overflow:hidden}
 body{--sys:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;font:15px/1.45 var(--sys);color:var(--ink);background:light-dark(radial-gradient(ellipse at 60% 45%,#e4dfd3,#c9c2b2),radial-gradient(ellipse at 60% 45%,#1d232a,#0e1216))}
 #map{position:fixed;inset:0;width:100%;height:100%;cursor:grab;user-select:none;touch-action:none;display:block}
+/* the map pictures, under the svg (see artSync in app.js) */
+#art{position:fixed;left:0;top:0;width:0;height:0;transform-origin:0 0;will-change:transform;pointer-events:none}
+#art>*{position:absolute;display:block;max-width:none;pointer-events:none;user-select:none}#art>.sh{background:rgba(0,0,0,.045)}
 #map.drag{cursor:grabbing}
 svg text{font-family:var(--sys);paint-order:stroke;stroke:#1b1208;stroke-linejoin:round}
 .card{position:fixed;top:16px;left:16px;width:370px;max-height:calc(100% - 32px);overflow:auto;background:var(--panel);border:1px solid var(--rule);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);backdrop-filter:blur(6px);z-index:5}
@@ -392,6 +395,7 @@ ol.steps .t .nofp{margin-left:0}
 </style>
 </head>
 <body>
+<div id="art" aria-hidden="true"></div>
 <svg id="map" role="img" aria-label="World map of flight points and routes"></svg>
 
 <section class="card" aria-label="Route planner">

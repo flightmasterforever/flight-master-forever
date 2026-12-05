@@ -196,7 +196,7 @@ let OX=0,OY=0;
 const screenBox=()=>{const r=svg.getBoundingClientRect();return{left:r.left+OX,top:r.top+OY,width:r.width-2*OX,height:r.height-2*OY}};
 const fitBox=(v,r)=>{const k=Math.max(v.w/r.width,v.h/r.height);return{k,x:v.x-(r.width*k-v.w)/2,y:v.y-(r.height*k-v.h)/2}};
 const applyVB=r=>{const b=fitBox(vb,r);svg.setAttribute("viewBox",`${b.x-OX*b.k} ${b.y-OY*b.k} ${(r.width+2*OX)*b.k} ${(r.height+2*OY)*b.k}`)};
-const setVB=()=>{clampVB();applyVB(mapBox())};
+const setVB=()=>{clampVB();applyVB(mapBox());artMove()};
 // while a finger or wheel is moving the map, the drawn map is just slid and scaled as a picture (cheap for the phone's
 // graphics chip); the real view is set and redrawn once the gesture ends
 let live=null;
@@ -210,7 +210,9 @@ const liveFrame=()=>{if(!live)return;live.raf=0;clampVB();const r=live.r,a=fitBo
   // what was drawn when the gesture began covers the screen plus the margins. Only once a blank edge would show
   // (dragged past the margin, or zoomed out) is the real view set (no full redraw), at most a few times a second
   const gap=Math.max((tx-OX)/r.width,(ty-OY)/r.height,(r.width+OX-tx-(r.width+2*OX)*S)/r.width,(r.height+OY-ty-(r.height+2*OY)*S)/r.height);
-  const now=performance.now();if(gap>.04&&now-(live.t||0)>200){
+  const now=performance.now();artMove();
+  if(now-(live.ta||0)>150){live.ta=now;artSync(artList(vb,fitBox(vb,r).k),true)}
+  if(gap>.04&&now-(live.t||0)>200){
     live.t=now;live.vb={...vb};applyVB(r);svg.style.transform="";return}
   svg.style.transform=`translate3d(${tx}px,${ty}px,0) scale3d(${S},${S},1)`};/* 3D: kept on the graphics chip as one picture */
 // the full redraw (labels, detailed tiles) waits a moment, so a quick run of drags and pinches doesn't stall between them
@@ -311,6 +313,90 @@ function declutter(k){
 }
 // the seas: [x, y, letter size (map units), name]
 const BT=512;/* baked tile size, in map units */
+// the map's pictures, on their own layer under the svg (the way OpenMap holds its map): each picture is placed once,
+// in the pixels of the view it was placed for (artF), and a pan or zoom only moves and scales the whole layer, so the
+// graphics chip slides finished pictures. Pictures coming into view are added one by one and those far off it
+// dropped; only once a zoom has ended are they all placed again, at the new scale, so they stay sharp
+const art=$("art"),artEls=new Map();let artF=null;
+const viewO=(v,r)=>{const b=fitBox(v,r);return{x0:b.x-OX*b.k,y0:b.y-OY*b.k,k:b.k}};
+const artPlace=(el,a)=>{const st=el.style;st.left=(a.x-artF.x0)/artF.k+"px";st.top=(a.y-artF.y0)/artF.k+"px";st.width=a.w/artF.k+"px";st.height=a.h/artF.k+"px";
+  if(a.sh)st.borderRadius=a.rx/artF.k+"px"};
+const artMove=()=>{if(!artF)return;const o=viewO(vb,mapBox()),S=artF.k/o.k;
+  art.style.transform=`translate3d(${(artF.x0-o.x0)/o.k-OX}px,${(artF.y0-o.y0)/o.k-OY}px,0) scale(${S})`};/* the layer's corner sits OX, OY off screen, as the svg's does */
+// layers bottom to top, by file: a picture keeps its place in the stack however many others come and go (a change of
+// stacking would repaint the whole layer)
+const ART_Z=["sh","azeroth","bake/near","bake/deep","hires3","gaps","zones","cities","minimap","caves","isle"];
+const artZ=a=>a.sh?0:ART_Z.findIndex(p=>a.src.startsWith(p));
+function artSync(A,moving){const o=viewO(vb,mapBox());
+  if(!moving&&(!artF||Math.abs(artF.k/o.k-1)>1e-9)){artF=o;for(const [key,el] of artEls)artPlace(el,el._a)}
+  const keep=new Set();for(const a of A){const key=a.sh?"sh"+a.rx:a.src+"@"+a.x+","+a.y;keep.add(key);let el=artEls.get(key);
+    if(!el){el=document.createElement(a.sh?"div":"img");el._a=a;artPlace(el,a);el.style.zIndex=artZ(a);
+      if(a.sh)art.appendChild(el);
+      // a new picture goes in only once decoded (so drawing it never waits on decoding), then fades in over the
+      // ones under it, as OpenMap's do, instead of popping in
+      else{el.alt="";el.draggable=false;el.src=a.src;el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
+          el.style.willChange="opacity";el.style.transition="opacity .25s";requestAnimationFrame(()=>{el.style.opacity=el._a.op;
+            setTimeout(()=>{el.style.transition="";el.style.willChange=""},300)})};
+        art.appendChild(el);el.decode().then(show,show)}
+      artEls.set(key,el)}
+    else if(!moving){el._a=a;artPlace(el,a);if(!a.sh&&!el.style.transition)el.style.opacity=a.op}}
+  // pictures off the view are let go only once well away from it (not on every small pan)
+  if(!moving){warm();const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)){el.remove();artEls.delete(key)}}
+  artMove()}
+// once the map has been still for a moment (and the page has finished loading), fetch ahead what a pan of a
+// screen, and the next zoom in on what's on screen, would show (as OpenMap loads its next layer's files a little
+// before it hands over), so arriving there shows finished pictures. Nearest first, about WARM_KB a stop (by each
+// kind of file's usual size); none on a data-saving or slow connection
+const WARM_KB=3000,WARM_SZ={bake:1500,minimap:200,zones:500,cities:700,gaps:1000,hires3:110,caves:130};
+let warmT=0;const warmed=new Set();
+function warm(){clearTimeout(warmT);warmT=setTimeout(()=>{if(live)return;if(document.readyState!="complete"){addEventListener("load",warm,{once:true});return}
+    const c=navigator.connection;if(c&&(c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||"")))return;
+    const k=fitBox(vb,mapBox()).k,cx=vb.x+vb.w/2,cy=vb.y+vb.h/2,have=new Set([...artEls.values()].map(e=>e._a.src));
+    const deeper=(window.devicePixelRatio||1)/k<12;/* at minimap level already: nothing finer to fetch, all of it goes to pans */
+    const want=[...artList(vb,k,1),...(deeper?artList(vb,k/2.5,.5):[])].filter(a=>a.src&&!have.has(a.src)&&!warmed.has(a.src));
+    const d=a=>Math.hypot(a.x+a.w/2-cx,a.y+a.h/2-cy);want.sort((a,b)=>d(a)-d(b));let kb=0;
+    for(const a of want){if(warmed.has(a.src))continue;const sz=WARM_SZ[a.src.split("/")[0]]||500;if(kb+sz>WARM_KB)break;kb+=sz;
+      warmed.add(a.src);const im=new Image();im.fetchPriority="low";im.src=a.src}},700)}
+const artKeys=A=>new Set(A.map(a=>a.sh?"sh"+a.rx:a.src+"@"+a.x+","+a.y));
+// the map's pictures for view v at k map units a screen pixel, bottom to top. They go on their own layer (#art,
+// see artSync), not in the svg: the svg is redrawn whole, the pictures only move
+function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+more*v.w,my=OY*m+more*v.h;return !(x+w<v.x-mx||x>v.x+v.w+mx||y+h<v.y-my||y>v.y+v.h+my)};
+  const hq=(window.devicePixelRatio||1)/k,hop=hq>0.42?Math.min(1,(hq-0.42)/0.17):0;
+  // a soft shadow under the parchment, so it reads as a sheet lying on the desk (stacked rings: cheap to pan)
+  for(let k=6;k>=1;k--)A.push({sh:1,x:-k*7,y:-k*7+10,w:MW+k*14,h:MH+k*14,rx:k*9});
+  A.push({src:"azeroth.webp",x:0,y:0,w:MW,h:MH,op:1});
+  // close in, the parchment is toned warmer with a land tint, paper grain and a sea texture. That look is baked into
+  // plain image tiles (source/data-tools/bake-map.js), which fade in as you zoom; drawing it live was slow on phones
+  // (right in close, a sharper set with a finer sea texture takes over)
+  if(hop>0){const deep=k<0.9?Math.min(1,(0.9-k)/0.5):0;
+    const tiles=(set,op)=>{for(let r=0;r*BT<MH;r++)for(let c=0;c*BT<MW;c++)if(inV(c*BT,r*BT,BT,BT))A.push({src:`bake/${set}_${r}_${c}.webp`,x:c*BT,y:r*BT,w:BT+0.4,h:BT+0.4,op})};
+    if(deep<1)tiles("near",hop);if(deep>0)tiles("deep",deep*hop);
+    for(const t of G.hires3)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3]+0.4,h:t[4]+0.4,op:hop});
+    // land no zone map covers: Gilneas, from Blizzard's own map of it (source/data-tools/gilneas.py)
+    if(G.gaps)for(const t of G.gaps)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3],h:t[4],op:hop});
+    // the zone art above is ~3.5 pixels a map unit, which squeezes the small zones (their place names end up a few
+    // pixels tall). Zoomed in past that, each small zone's own full-size game map goes on top, soft-edged and
+    // color-matched (source/data-tools/zone-art.py); only the zones on screen are fetched, and only this close in
+    const zq=(window.devicePixelRatio||1)/k,zop=zq>3?Math.min(1,(zq-3)/0.8)*hop:0;
+    if(zop>0&&G.zart)for(const t of G.zart)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3],h:t[4],op:zop})}
+  if(k<0.42)for(const c of G.cities)if(inV(c[1],c[2],c[3],c[4]))A.push({src:`cities/${slug(c[0])}.webp`,x:c[1],y:c[2],w:c[3],h:c[4],op:Math.min(1,(0.42-k)/0.14)});
+  // minimap level: once the map art above runs out of detail (about 9 screen pixels a map unit), the game's own
+  // minimap terrain fades in on top (14 pixels a map unit: source/data-tools/minimap.py); only tiles on screen load
+  const mq=(window.devicePixelRatio||1)/k,mop=mq>9?Math.min(1,(mq-9)/3):0;
+  if(mop>0&&G.mini)for(const t of G.mini)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3]+0.2,h:t[4]+0.2,op:mop});
+  // caves, mines and tunnels as the game's minimap draws them inside (Stonewrought Pass, the Timbermaw tunnel ...),
+  // over the ground above them, at the same zoom (source/data-tools/caves.py). Tunnels and small caves show with the
+  // minimap; a big cave lies over a lot of ground (a town, a gorge), so it comes up only as it fills the view, the
+  // way the game shows it once you're inside: from a view 4 times its size to 1.8 times. Ironforge and the Undercity
+  // come in the same way, the city inside over the mountain or ruins the minimap shows above it
+  if(mop>0&&G.caves)for(const t of G.caves)if(inV(t[1],t[2],t[3],t[4])){
+    const fill=Math.min(v.w/t[3],v.h/t[4]),big=t[5]>CAVE_BIG;
+    const op=mop*(big?Math.min(1,Math.max(0,(4-fill)/2.2)):1);
+    if(op>0.01)A.push({src:t[0],x:t[1],y:t[2],w:t[3],h:t[4],op})}
+  // Zephras Isle floats in Skywall (the plane of air); Blizzard gives it no place on Azeroth, so it is drawn in the open sky north of the Maelstrom, at true scale
+  // (its halo and drop shadow are baked into the picture: source/data-tools/bake-sprites.js)
+  if(G.isle){const [ix,iy,iw,ih]=G.isle;A.push({src:"isle-baked.webp",x:ix-.3*iw,y:iy-.3*ih,w:1.6*iw,h:1.7*ih,op:1})}
+  return A}
 function draw(){
   const pw=(svg.clientWidth-2*OX)||900,ph=(svg.clientHeight-2*OY)||600;const k=Math.max(vb.w/pw,vb.h/ph);
   const route=routes[ri];const onRoute=new Set(route?route.nodes:[]);
@@ -318,41 +404,8 @@ function draw(){
   // unit) by screen pixels, not zoom alone: on sharp screens (phones, tablets, Retina laptops) the world map would be
   // stretched up to 4x at the opening view. On a 1x screen this is the same switch as before (fully in at k 1.7)
   const hq=(window.devicePixelRatio||1)/k,hop=hq>0.42?Math.min(1,(hq-0.42)/0.17):0;
-  // a soft shadow under the parchment, so it reads as a sheet lying on the desk (stacked rings: cheap to pan)
-  let s="";for(let k=6;k>=1;k--)s+=`<rect x="${-k*7}" y="${-k*7+10}" width="${MW+k*14}" height="${MH+k*14}" rx="${k*9}" fill="#000" opacity="${.045}"/>`;
-  s+=`<image href="azeroth.webp" x="0" y="0" width="${MW}" height="${MH}" preserveAspectRatio="none"/>`;
-  // close in, the parchment is toned warmer with a land tint, paper grain and a sea texture. That look is baked into
-  // plain image tiles (source/data-tools/bake-map.js), which fade in as you zoom; drawing it live was slow on phones
-  // (right in close, a sharper set with a finer sea texture takes over)
-  if(hop>0){const deep=k<0.9?Math.min(1,(0.9-k)/0.5):0;
-    const tiles=(set,op)=>{for(let r=0;r*BT<MH;r++)for(let c=0;c*BT<MW;c++)if(inView(c*BT,r*BT,BT,BT))s+=`<image href="bake/${set}_${r}_${c}.webp" x="${c*BT}" y="${r*BT}" width="${BT+0.4}" height="${BT+0.4}" preserveAspectRatio="none" style="opacity:${op}"/>`};
-    if(deep<1)tiles("near",hop);if(deep>0)tiles("deep",deep*hop);
-    for(const t of G.hires3)if(inView(t[1],t[2],t[3],t[4]))s+=`<image href="${t[0]}" x="${t[1]}" y="${t[2]}" width="${t[3]+0.4}" height="${t[4]+0.4}" preserveAspectRatio="none" style="opacity:${hop}"/>`;
-    // land no zone map covers: Gilneas, from Blizzard's own map of it (source/data-tools/gilneas.py)
-    if(G.gaps)for(const t of G.gaps)if(inView(t[1],t[2],t[3],t[4]))s+=`<image href="${t[0]}" x="${t[1]}" y="${t[2]}" width="${t[3]}" height="${t[4]}" preserveAspectRatio="none" style="opacity:${hop}"/>`;
-    // the zone art above is ~3.5 pixels a map unit, which squeezes the small zones (their place names end up a few
-    // pixels tall). Zoomed in past that, each small zone's own full-size game map goes on top, soft-edged and
-    // color-matched (source/data-tools/zone-art.py); only the zones on screen are fetched, and only this close in
-    const zq=(window.devicePixelRatio||1)/k,zop=zq>3?Math.min(1,(zq-3)/0.8)*hop:0;
-    if(zop>0&&G.zart)for(const t of G.zart)if(inView(t[1],t[2],t[3],t[4]))s+=`<image href="${t[0]}" x="${t[1]}" y="${t[2]}" width="${t[3]}" height="${t[4]}" preserveAspectRatio="none" style="opacity:${zop}"/>`}
-  if(k<0.42)for(const c of G.cities)if(inView(c[1],c[2],c[3],c[4]))s+=`<image href="cities/${slug(c[0])}.webp" x="${c[1]}" y="${c[2]}" width="${c[3]}" height="${c[4]}" preserveAspectRatio="none" style="opacity:${Math.min(1,(0.42-k)/0.14)}"/>`;
-  // minimap level: once the map art above runs out of detail (about 9 screen pixels a map unit), the game's own
-  // minimap terrain fades in on top (14 pixels a map unit: source/data-tools/minimap.py); only tiles on screen load
-  const mq=(window.devicePixelRatio||1)/k,mop=mq>9?Math.min(1,(mq-9)/3):0;
-  if(mop>0&&G.mini)for(const t of G.mini)if(inView(t[1],t[2],t[3],t[4]))s+=`<image href="${t[0]}" x="${t[1]}" y="${t[2]}" width="${t[3]+0.2}" height="${t[4]+0.2}" preserveAspectRatio="none" style="opacity:${mop}"/>`;
-  // caves, mines and tunnels as the game's minimap draws them inside (Stonewrought Pass, the Timbermaw tunnel ...),
-  // over the ground above them, at the same zoom (source/data-tools/caves.py). Tunnels and small caves show with the
-  // minimap; a big cave lies over a lot of ground (a town, a gorge), so it comes up only as it fills the view, the
-  // way the game shows it once you're inside: from a view 4 times its size to 1.8 times. Ironforge and the Undercity
-  // come in the same way, the city inside over the mountain or ruins the minimap shows above it
-  if(mop>0&&G.caves)for(const t of G.caves)if(inView(t[1],t[2],t[3],t[4])){
-    const fill=Math.min(vb.w/t[3],vb.h/t[4]),big=t[5]>CAVE_BIG;
-    const op=mop*(big?Math.min(1,Math.max(0,(4-fill)/2.2)):1);
-    if(op>0.01)s+=`<image href="${t[0]}" x="${t[1]}" y="${t[2]}" width="${t[3]}" height="${t[4]}" preserveAspectRatio="none" style="opacity:${op}"/>`}
-  // Zephras Isle floats in Skywall (the plane of air); Blizzard gives it no place on Azeroth, so it is drawn in the open sky north of the Maelstrom, at true scale
-  // (its halo and drop shadow are baked into the picture: source/data-tools/bake-sprites.js)
-  if(G.isle){const [ix,iy,iw,ih]=G.isle;s+=`<image href="isle-baked.webp" x="${ix-.3*iw}" y="${iy-.3*ih}" width="${1.6*iw}" height="${1.7*ih}" preserveAspectRatio="none"/>
-    <text class="lb" data-p="2" x="${ix+iw/2}" y="${iy+ih+16*k}" text-anchor="middle" font-style="italic" font-size="${10.5*k}" fill="#eef3f8" stroke="#1b1208" stroke-width="${2.6*k}" opacity=".95">${k>=1.9?"Zephras Isle · ":""}Skywall, plane of air</text>`}
+  artSync(artList(vb,k),false);let s="";
+  if(G.isle){const [ix,iy,iw,ih]=G.isle;s+=`<text class="lb" data-p="2" x="${ix+iw/2}" y="${iy+ih+16*k}" text-anchor="middle" font-style="italic" font-size="${10.5*k}" fill="#eef3f8" stroke="#1b1208" stroke-width="${2.6*k}" opacity=".95">${k>=1.9?"Zephras Isle · ":""}Skywall, plane of air</text>`}
   if(k<1.9){s+=`<g text-anchor="middle" font-style="italic" stroke-width="${2.6*k}">`;
     for(const z of G.zones)s+=`<text class="lb" data-p="3" data-zr="${z[2]},${z[3]},${z[4]},${z[5]}" x="${z[2]+z[4]/2}" y="${z[3]+z[5]/2}" font-size="${11*k}" fill="${z[6]?"#ffd36b":"#f3ead7"}" opacity=".9">${esc(z[0])}${z[1]?` <tspan font-size="${10*k}">${z[1]}</tspan>`:""}</text>`;s+=`</g>`}
   const dim=route?.35:1;
