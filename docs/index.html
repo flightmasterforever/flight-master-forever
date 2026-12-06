@@ -467,7 +467,7 @@ ol.steps .t .nofp{margin-left:0}
     <ul>
       <li>The map art, flight master positions, routes, fares and flight paths come from World of Warcraft®: Forever's game files (build 1.60.1.71037, checked against 1.60.1.71139, the newest so far), via <a href="https://wago.tools">wago.tools</a>.</li>
       <li>Flight times are estimates at about 30 yards a second along the real flight path, plus a few seconds to take off and land. Boats and zeppelins count as about 5 minutes including the wait at the dock, and the tram as about 5 minutes including the walk from each flight master. Routes are ranked by total time.</li>
-      <li>Flights are booked the way the game books them, checked against routes recorded in game: if there's a direct flight to your pick, you fly it; otherwise the game takes the shortest chain of flight paths, and the stops it flies through are listed under the flight. "New flight" means land and talk to the flight master again, when that's quicker.</li>
+      <li>Flights are booked the way the game books them, checked against routes recorded in game: if there's a direct flight to your pick, you fly it; otherwise the game takes the shortest chain of flight paths, and the stops it flies through are listed under the flight. "New flight" means land and talk to the flight master again; it's only suggested when it beats flying straight on by at least half a minute, since you pay for both flights.</li>
       <li>Zephras Isle floats in Skywall, the elemental plane of air, so Blizzard gives it no spot on the world map. It's drawn at true scale in the open sky north of the Maelstrom, from its own explored map, with the skyships from the Valanaar Skydocks to Dalaran (Alterac Mountains) and Skywatcher Plateau (Mulgore).</li>
       <li>Fares are the base prices from the game's flight tables. Reputation discounts aren't applied: at Honored or above with a flight master's faction you pay less in game (Honored takes 10% off, so 6s 30c becomes 5s 67c).</li>
       <li>Boat and zeppelin routes, docks and sailing paths come from the game's tables as compiled by the <a href="https://github.com/openmap-world/openmap">OpenMap</a> addon (MIT license), as do the dungeon and raid entrances; the explored Zul'Gurub corner of Stranglethorn Vale uses the Classic Era client's overlay, because Forever's files don't include one yet; the open-sea stretches are routed around the land. Routes to a dungeon or raid end with a run from the nearest flight point to its entrance. The new Menethil boat runs one way: Menethil → Southshore → Auberdine → Menethil.</li>
@@ -980,6 +980,11 @@ function draw(){
 // the cheaper route weighs fare against time: 1 silver saved is worth 1 extra minute (0.6 sec a copper), so it never
 // sends you round the world to save a few coppers. Shown only when it saves at least 1 silver over the fastest
 const CHEAP_W=0.6,CHEAP_MIN=100;
+// Landing to book again partway (say at Menethil Harbor on the way from Ironforge to Southshore) means coming down,
+// finding the flight master and taking off again, and paying for two flights. It's only the fastest way when it beats
+// flying straight on by at least half a minute; under that, the one booking wins.
+const REBOOK=30;
+const rebooks=r=>r.legs.filter((l,i)=>l.kind=="fly"&&i>0&&r.legs[i-1].kind=="fly"&&!r.legs[i-1].stopEnd).length;
 function graph(opt){const g={},ex=noFrom(opt.ex);const add=(a,b,c,kind,label,cost,extra)=>{if(!(c<Infinity)||(opt.ban&&opt.ban.has(a+">"+b)))return;(g[a]||(g[a]=[])).push({b,c:opt.cheap?c+(cost||0)*CHEAP_W:c,kind,label,cost,...extra})};
   // whole flights, booked the way the game books them (confirmed against routes recorded in game):
   // a direct flight if one exists, otherwise the shortest chain by flight-path length.
@@ -1024,11 +1029,13 @@ function runIn(g,ex){const seen=new Set([from]),q=[from];while(q.length){const u
     if(h!=null){const c=runT(h,o.id);(g[h]||(g[h]=[])).push({b:o.id,c:runC(h,o.id),kind:"walk",label:"",cost:0,t:c})}}}
 const route=o=>{const g=graph(o);let r=dijkstra(g);const ex=noFrom(o.ex);
   if(!r&&ex){runIn(g,ex);r=dijkstra(g)}return r};
-function dijkstra(g){const d={[from]:0},prev={},done=new Set();
-  while(true){let u=null;for(const n in d)if(!done.has(n)&&(u==null||d[n]<d[u]))u=n;if(u==null||+u==to)break;done.add(u);
-    for(const e of g[u]||[]){const nd=d[u]+e.c;if(d[e.b]==null||nd<d[e.b]){d[e.b]=nd;prev[e.b]={u:+u,e}}}}
-  if(d[to]==null)return null;
-  const legs=[];let c=to;while(c!=from){const p=prev[c];legs.unshift({a:p.u,b:c,kind:p.e.kind,label:p.e.label,cost:p.e.cost||0,t:p.e.t||0,via:p.e.via||[],route:p.e.route});c=p.u}
+function dijkstra(g){const k0=from+":0",d={[k0]:0},prev={},done=new Set();let end=null;
+  // a state is a place plus whether you got there by flight: booking straight on from a flight means landing first,
+  // which costs REBOOK on top (search weight only, the times shown stay the same)
+  while(true){let u=null;for(const k in d)if(!done.has(k)&&(u==null||d[k]<d[u]))u=k;if(u==null)break;const [n,fl]=u.split(":");if(+n==to){end=u;break}done.add(u);
+    for(const e of g[n]||[]){const v=e.b+":"+(e.kind=="fly"?1:0),nd=d[u]+e.c+(fl=="1"&&e.kind=="fly"?REBOOK:0);if(d[v]==null||nd<d[v]){d[v]=nd;prev[v]={u,e}}}}
+  if(end==null)return null;
+  const legs=[];let c=end;while(c!=k0){const p=prev[c],a=+p.u.split(":")[0];legs.unshift({a,b:+c.split(":")[0],kind:p.e.kind,label:p.e.label,cost:p.e.cost||0,t:p.e.t||0,via:p.e.via||[],route:p.e.route});c=p.u}
   return {nodes:[from,...legs.map(l=>l.b)],legs,total:legs.reduce((s,l)=>s+l.t,0),fare:legs.reduce((s,l)=>s+l.cost,0)}}
 // a trip with stops: the fastest way from each stop to the next, in the order given. A teleport or the hearthstone is
 // used at most once a trip (they have cooldowns); Scooty's teleporter can be used any time
@@ -1046,7 +1053,7 @@ function solve(){routes=[];ri=0;const vs=vias.filter(v=>v!=null);if(vs.length&&f
   const AV=avoid.size?avoid:null,tryOpt=o=>{const r=route({...o,ex:AV,used:cool});if(r){if(AV)r.ex=noFrom(AV);cands.push(r)}};
   tryOpt({tele:1,ride:1});tryOpt({tele:0,ride:1});tryOpt({tele:1,ride:0});tryOpt({tele:0,ride:0});
   if(cands[0])for(const l of cands[0].legs.slice(0,3))tryOpt({tele:1,ride:1,ban:new Set([l.a+">"+l.b])});
-  cands.sort((a,b)=>Math.abs(a.total-b.total)<=1?a.fare-b.fare:a.total-b.total);
+  const w=r=>r.total+rebooks(r)*REBOOK;cands.sort((a,b)=>Math.abs(w(a)-w(b))<=1?a.fare-b.fare:w(a)-w(b));
   const best=cands[0];if(best)routes.push(best);
   // then the best route for a character missing a flight path the fastest one relies on (stops and landings along
   // the way, not where you start or end), one each, in the order you'd reach them
