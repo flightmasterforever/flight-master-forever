@@ -191,6 +191,7 @@ ol.steps{list-style:none;margin:10px 0 2px;padding:0}
 .rmode{color:var(--mute);display:grid;place-items:center start;height:22px}.rmode svg{width:20px;height:20px}
 .rcard[aria-current=true] .rmode{color:var(--acc,var(--gold))}
 .rname{font-size:15.5px;line-height:1.35;font-weight:500}.rwhy{color:var(--mute);font-size:13.5px;margin-top:1px}
+.badges{display:inline-flex;flex-wrap:wrap;gap:4px 6px;vertical-align:middle}
 .badge{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;line-height:1;padding:3px 9px 3px 7px;border-radius:999px;margin-top:2px;vertical-align:middle}
 .rwhy .badge svg,.rwhy .badge img{width:13px;height:13px;margin:0 4px 0 0;flex:none;vertical-align:0}.badge.fast{color:var(--acc);background:var(--tint)}
 .badge.cheap{color:light-dark(#1d6b2c,#86dc95);background:light-dark(#e3f2e5,rgba(134,220,149,.14))}
@@ -467,7 +468,7 @@ ol.steps .t .nofp{margin-left:0}
     <ul>
       <li>The map art, flight master positions, routes, fares and flight paths come from World of Warcraft®: Forever's game files (build 1.60.1.71037, checked against 1.60.1.71139, the newest so far), via <a href="https://wago.tools">wago.tools</a>.</li>
       <li>Flight times are estimates at about 30 yards a second along the real flight path, plus a few seconds to take off and land. Boats and zeppelins count as about 5 minutes including the wait at the dock, and the tram as about 5 minutes including the walk from each flight master. Routes are ranked by total time, but a route within half a minute of the quickest that costs at least 1 silver less counts as the fastest.</li>
-      <li>A "Cheaper" route is only shown when it's worth it: it saves at least 1 silver and a fifth of the fare, adds no more than 5 minutes (or half the trip again, if that's less), and saves at least 1 silver for every extra minute.</li>
+      <li>A "Cheaper" route is only shown when it's worth it: it saves at least 1 silver and a fifth of the fare, adds no more than 5 minutes (or half the trip again, if that's less), and saves at least 1 silver for every extra minute. When the fastest way also costs at least 1 silver less than every other way shown (or is free, like the hearthstone), it's marked both "Fastest" and "Cheapest".</li>
       <li>Flights are booked the way the game books them, checked against routes recorded in game: if there's a direct flight to your pick, you fly it; otherwise the game takes the shortest chain of flight paths, and the stops it flies through are listed under the flight. "New flight" means land and talk to the flight master again; it's only suggested when it beats flying straight on by at least half a minute, since you pay for both flights.</li>
       <li>Zephras Isle floats in Skywall, the elemental plane of air, so Blizzard gives it no spot on the world map. It's drawn at true scale in the open sky north of the Maelstrom, from its own explored map, with the skyships from the Valanaar Skydocks to Dalaran (Alterac Mountains) and Skywatcher Plateau (Mulgore).</li>
       <li>Fares are the base prices from the game's flight tables. Reputation discounts aren't applied: at Honored or above with a flight master's faction you pay less in game (Honored takes 10% off, so 6s 30c becomes 5s 67c).</li>
