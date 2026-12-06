@@ -71,7 +71,9 @@
         }
         if (cur !== b.id) P(`route ${i + 1} doesn't end at the destination`);
         if (Math.abs(sum - r.total) > 0.01) P(`route ${i + 1} total ${r.total} != sum of legs ${sum}`);
-        if (i > 0 && r.total + 1.01 < rs[0].total) P(`an alternative is faster than the first route`);
+        // a landing to book again only counts as faster when it saves at least REBOOK seconds
+        const w = x => x.total + F.rebooks(x) * F.REBOOK;
+        if (i > 0 && w(r) + 1.01 < w(rs[0])) P(`an alternative is faster than the first route`);
       });
       const sigs = rs.map(r => r.legs.map(l => l.kind + [l.a, ...(l.via || []), l.b].join(">")).join("|"));
       if (new Set(sigs).size !== sigs.length) P(`duplicate alternatives`);
@@ -178,6 +180,8 @@
   spot("A", "Menethil Harbor", "Theramore", has("Boat Theramore"));
   spot("A", "Theramore", "Menethil Harbor", has("Boat Menethil"));
   spot("A", "Menethil Harbor", "Southshore", (r, g) => !r.none);
+  // the direct Ironforge - Southshore flight beats landing at Menethil Harbor to book again (about 20 sec quicker, twice the fare)
+  spot("A", "Ironforge", "Southshore", (r, g) => g.startsWith("Fly Southshore ("));
   spot("A", "Southshore", "Menethil Harbor", (r, g) => !g.includes("Boat Menethil Harbor") || g.includes("Auberdine"));
   spot("H", "Ratchet", "Booty Bay", (r, g) => !r.none);
   spot("A", "Feathermoon", "Thalanaar", (r, g) => !r.none);
