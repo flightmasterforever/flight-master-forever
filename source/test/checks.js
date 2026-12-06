@@ -89,6 +89,11 @@
           if (!F.worthIt(r, rs[0])) P(`cheaper route isn't worth it: saves ${r.cheap}c for ${Math.round(r.total - rs[0].total)} sec more`);
         }
       });
+      // "Cheapest" only on the first route, never next to a Cheaper card, and only when every other way shown costs
+      // at least 1 silver more (or anything at all, when it's free)
+      rs.forEach((r, i) => { if (r.cheapest && (i !== 0 || rs.some((o, k) => k > 0 && (o.fare < r.fare + (r.fare ? 100 : 1) || o.cheap != null)))) P(`route ${i + 1} is marked cheapest but isn't`) });
+      if (rs.length > 1 && !rs[0].cheapest && rs[0].fare === 0 && rs.slice(1).every(o => o.fare > 0)) P(`a free fastest route isn't marked cheapest`);
+      out.cheapest = (out.cheapest || 0) + (rs[0].cheapest ? 1 : 0); out.shown = (out.shown || 0) + (rs.length > 1 ? 1 : 0);
       const sigs = rs.map(r => r.legs.map(l => l.kind + [l.a, ...(l.via || []), l.b].join(">")).join("|"));
       if (new Set(sigs).size !== sigs.length) P(`duplicate alternatives`);
       const direct = EDGE.get(edgeKey(a.id, b.id));

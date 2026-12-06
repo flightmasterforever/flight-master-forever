@@ -20,7 +20,7 @@ with sync_playwright() as p:
     print("page errors", errs)
     print("DATA notes:", len(R["data"])); [print("  ", x) for x in R["data"][:40]]
     for f, o in R["pairs"].items():
-        print(f"\n{f}: {o['pairs']} pairs, unreachable {len(o['unreachable'])}, problems {len(o['problems'])}, slowest {o['slowest']}")
+        print(f"\n{f}: {o['pairs']} pairs, unreachable {len(o['unreachable'])}, problems {len(o['problems'])}, slowest {o['slowest']}, Fastest + Cheapest on {o.get('cheapest', 0)} of {o.get('shown', 0)} with more than one route")
         for x in o["unreachable"][:20]: print("   UNREACH", x)
         for x in o["problems"][:40]: print("   PROB", x)
     A = R["avoid"]
