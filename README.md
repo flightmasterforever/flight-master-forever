@@ -19,6 +19,7 @@ A static site, about 70 MB: no server code, no database, no build step needed to
 | File | What it is |
 |---|---|
 | `index.html` | the whole app: page, styles, game data and code in one file |
+| `version.json` | this build's stamp, written by `build.py`. Open pages check it and reload themselves when a new version is up |
 | `azeroth.webp` | the world map shown when zoomed out: the game's own pixels, lossless (`source/data-tools/world-map.py`) |
 | `azeroth-clean.jpg` | the world map without continent names, used only to build `bake/` |
 | `hires3/` | full-detail map tiles, loaded only for the part of the map in view |
