@@ -72,8 +72,22 @@
         if (cur !== b.id) P(`route ${i + 1} doesn't end at the destination`);
         if (Math.abs(sum - r.total) > 0.01) P(`route ${i + 1} total ${r.total} != sum of legs ${sum}`);
         // a landing to book again only counts as faster when it saves at least REBOOK seconds
-        const w = x => x.total + F.rebooks(x) * F.REBOOK;
-        if (i > 0 && w(r) + 1.01 < w(rs[0])) P(`an alternative is faster than the first route`);
+        // and a cheaper route within NEAR seconds of the fastest is shown as the fastest
+        const w = F.wt;
+        if (i > 0 && w(r) + 1.01 < w(rs[0]) && (r.fare <= rs[0].fare || w(r) + F.NEAR + 1.01 < w(rs[0]))) P(`an alternative is faster than the first route`);
+        // fares: each flight costs the sum of its hops, a route the sum of its flights
+        let fare = 0;
+        for (const l of r.legs) {
+          if (l.kind === "fly") { const seq = [l.a, ...(l.via || []), l.b]; let c = 0; for (let q = 0; q + 1 < seq.length; q++) { const e = EDGE.get(edgeKey(seq[q], seq[q + 1])); if (e) c += e[2] } if (c !== l.cost) P(`route ${i + 1} flight ${name(l.a)} -> ${name(l.b)} costs ${l.cost}, its hops ${c}`) }
+          else if (l.cost) P(`route ${i + 1} charges for a ${l.kind} leg`);
+          fare += l.cost || 0;
+        }
+        if (fare !== r.fare) P(`route ${i + 1} fare ${r.fare} != sum of legs ${fare}`);
+        if (r.cheap != null) {
+          if (i !== 1) P(`cheaper route is not second`);
+          if (r.cheap !== rs[0].fare - r.fare) P(`cheaper route's saving is wrong`);
+          if (!F.worthIt(r, rs[0])) P(`cheaper route isn't worth it: saves ${r.cheap}c for ${Math.round(r.total - rs[0].total)} sec more`);
+        }
       });
       const sigs = rs.map(r => r.legs.map(l => l.kind + [l.a, ...(l.via || []), l.b].join(">")).join("|"));
       if (new Set(sigs).size !== sigs.length) P(`duplicate alternatives`);
@@ -110,7 +124,8 @@
         const f = S[i], t = T[i]; if (f === t) continue;
         const b0 = best(fac, f, t, {}), b1 = best(fac, f, t, o);
         if (b0.none || b1.none) continue;
-        if (b1.total > b0.total + 0.5) { worse++; bad.push(`${name(f)} -> ${name(t)} got slower (${b0.total | 0}s -> ${b1.total | 0}s)`) }
+        // (a cheaper route within NEAR sec of the fastest is shown as the fastest, so allow that much)
+        if (b1.total > b0.total + 0.5 && !(b1.fare <= b0.fare && F.wt(b1) <= F.wt(b0) + F.NEAR + 0.5)) { worse++; bad.push(`${name(f)} -> ${name(t)} got slower (${b0.total | 0}s -> ${b1.total | 0}s)`) }
         b1.legs.forEach((l, k) => {
           if (l.kind !== "tele") return; used++;
           if (l.label !== "Gnomeregan Teleporter" && k !== 0) bad.push(`${name(f)} -> ${name(t)}: ${l.label} used mid-route`);
@@ -155,7 +170,7 @@
           // (running across to somewhere the flights no longer reach can beat flying all the way round)
           const known = l => [...F.G.walks, ...F.G.towns].some(w => (w[0] === l.a && w[1] === l.b) || (w[1] === l.a && w[0] === l.b));
           const ranIn = r.legs.some(l => l.kind === "walk" && !known(l));
-          if (!ranIn && r.total + 0.5 < r0.total) P(`route ${k + 1} is faster than the route with every flight point`);
+          if (!ranIn && r.total + 0.5 < r0.total && !(r.fare > r0.fare && F.wt(r) + F.NEAR + 0.5 >= F.wt(r0))) P(`route ${k + 1} is faster than the route with every flight point`);
         });
       }
     }

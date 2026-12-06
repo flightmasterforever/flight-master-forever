@@ -466,15 +466,23 @@ function draw(){
 }
 
 // ---- routing ----
-// the cheaper route weighs fare against time: 1 silver saved is worth 1 extra minute (0.6 sec a copper), so it never
-// sends you round the world to save a few coppers. Shown only when it saves at least 1 silver over the fastest
-const CHEAP_W=0.6,CHEAP_MIN=100;
+// The cheaper route weighs fare against time. It's searched at a few exchange rates (1 silver saved worth 1 extra
+// minute, then 2, 4 and 8 silver a minute: CHEAP_W is sec per copper) and the one that saves the most while still
+// being worth it is shown. Worth it means all of: it saves at least 1 silver (CHEAP_MIN) and a fifth of the fare
+// (CHEAP_PART); it adds at most 5 min (CHEAP_MAXT) and at most half the trip again (CHEAP_TPART); and it saves at
+// least 1 silver for every extra minute. So it never sends you far out of your way for pocket change.
+// The other way round: a route within half a minute of the fastest (NEAR) that costs at least 1 silver less is the fastest. Nobody
+// pays more for a few seconds, and those seconds are inside what the time estimates can tell apart.
+const CHEAP_W=[0.6,0.3,0.15,0.075],CHEAP_MIN=100,CHEAP_PART=0.2,CHEAP_MAXT=300,CHEAP_TPART=0.5,NEAR=30;
 // Landing to book again partway (say at Menethil Harbor on the way from Ironforge to Southshore) means coming down,
 // finding the flight master and taking off again, and paying for two flights. It's only the fastest way when it beats
 // flying straight on by at least half a minute; under that, the one booking wins.
 const REBOOK=30;
 const rebooks=r=>r.legs.filter((l,i)=>l.kind=="fly"&&i>0&&r.legs[i-1].kind=="fly"&&!r.legs[i-1].stopEnd).length;
-function graph(opt){const g={},ex=noFrom(opt.ex);const add=(a,b,c,kind,label,cost,extra)=>{if(!(c<Infinity)||(opt.ban&&opt.ban.has(a+">"+b)))return;(g[a]||(g[a]=[])).push({b,c:opt.cheap?c+(cost||0)*CHEAP_W:c,kind,label,cost,...extra})};
+const wt=r=>r.total+rebooks(r)*REBOOK;
+// whether a cheaper route c is worth showing next to the fastest f (see CHEAP_W above)
+const worthIt=(c,f)=>{const save=f.fare-c.fare,dt=Math.max(0,wt(c)-wt(f));return save>=CHEAP_MIN&&save>=f.fare*CHEAP_PART&&dt<=CHEAP_MAXT&&dt<=f.total*CHEAP_TPART&&save/100>=dt/60};
+function graph(opt){const g={},ex=noFrom(opt.ex);const add=(a,b,c,kind,label,cost,extra)=>{if(!(c<Infinity)||(opt.ban&&opt.ban.has(a+">"+b)))return;(g[a]||(g[a]=[])).push({b,c:opt.cheap?c+(cost||0)*opt.cheap:c,kind,label,cost,...extra})};
   // whole flights, booked the way the game books them (confirmed against routes recorded in game):
   // a direct flight if one exists, otherwise the shortest chain by flight-path length.
   // Landing and booking again is a separate step, so the planner can still choose it when that's faster.
@@ -542,16 +550,20 @@ function solve(){routes=[];ri=0;const vs=vias.filter(v=>v!=null);if(vs.length&&f
   const AV=avoid.size?avoid:null,tryOpt=o=>{const r=route({...o,ex:AV,used:cool});if(r){if(AV)r.ex=noFrom(AV);cands.push(r)}};
   tryOpt({tele:1,ride:1});tryOpt({tele:0,ride:1});tryOpt({tele:1,ride:0});tryOpt({tele:0,ride:0});
   if(cands[0])for(const l of cands[0].legs.slice(0,3))tryOpt({tele:1,ride:1,ban:new Set([l.a+">"+l.b])});
-  const w=r=>r.total+rebooks(r)*REBOOK;cands.sort((a,b)=>Math.abs(w(a)-w(b))<=1?a.fare-b.fare:w(a)-w(b));
-  const best=cands[0];if(best)routes.push(best);
+  cands.sort((a,b)=>Math.abs(wt(a)-wt(b))<=1?a.fare-b.fare:wt(a)-wt(b));
+  // cheaper ways, one search per exchange rate (often all the same route)
+  const cheaps=[];if(cands[0])for(const k of CHEAP_W){const c=route({tele:1,ride:1,ex:AV,used:cool,cheap:k});if(c&&!cheaps.some(p=>sig(p)==sig(c))){if(AV)c.ex=noFrom(AV);cheaps.push(c)}}
+  // a cheaper route about as quick as the fastest (within NEAR) takes its place
+  let best=cands[0];if(best){const tie=[...cands,...cheaps].filter(c=>c.fare<=best.fare-CHEAP_MIN&&c.total<=best.total+NEAR&&wt(c)<=wt(best)+NEAR).sort((a,b)=>a.fare-b.fare||wt(a)-wt(b))[0];if(tie)best=tie}
+  if(best)routes.push(best);
   // then the best route for a character missing a flight path the fastest one relies on (stops and landings along
   // the way, not where you start or end), one each, in the order you'd reach them
   if(best){const need=[];for(const l of best.legs)if(l.kind=="fly")for(const id of [...(l.via||[]),l.b])if(id!=from&&id!=to&&N[id].fp&&!CAPITAL.has(id)&&!need.includes(id))need.push(id);
     for(const id of need){if(routes.length>=3)break;const ex=new Set([...avoid,id]),r=dijkstra(graph({tele:1,ride:1,ex,used:cool}));
       if(r&&!routes.some(p=>sig(p)==sig(r))){r.ex=noFrom(ex);r.why=`If you don't have ${N[id].name}`;routes.push(r)}}}
-  // a cheaper way, landing and booking again where a shorter booking costs less, second in the list
-  if(best){const c=route({tele:1,ride:1,ex:AV,used:cool,cheap:1});
-    if(c&&c.fare<=best.fare-CHEAP_MIN){const k=routes.findIndex(p=>sig(p)==sig(c));
+  // the cheaper way worth taking that saves the most, second in the list
+  if(best){const c=cheaps.filter(c=>worthIt(c,best)).sort((a,b)=>a.fare-b.fare||a.total-b.total)[0];
+    if(c){const k=routes.findIndex(p=>sig(p)==sig(c));
       // already listed (often an "If you don't have" backup): that one becomes the cheaper card, moved up to second
       const r=k>0?routes.splice(k,1)[0]:k<0?c:null;if(r){if(AV&&!r.ex)r.ex=noFrom(AV);r.cheap=best.fare-r.fare;routes.splice(1,0,r);routes.length=Math.min(routes.length,3)}}}
   // and the plain booking, the one the game makes if you just pick the destination, if there's room
