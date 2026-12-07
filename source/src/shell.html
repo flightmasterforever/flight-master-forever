@@ -15,6 +15,41 @@
 <meta name="apple-mobile-web-app-title" content="Flight Master">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#16294a">
+<script>
+// ---- picking up a new version by itself ----
+// The site has no offline cache, but browsers still keep the page: phones and the Home Screen app reopen it straight
+// from memory, restored and back/forward tabs reuse the old copy without asking the server, and GitHub Pages lets
+// browsers reuse the page for 10 minutes. build.py stamps each build with BUILD and writes the same stamp to
+// version.json. This runs first, in its own script, so it works even if the rest of the page fails. It asks the server
+// for version.json (never from cache) when the page opens, comes back to the screen, gets focus or goes back online,
+// and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
+// back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
+// mid-use. The trip is in the address, so it survives the reload.
+const BUILD="__BUILD__";
+(()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
+  const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
+  const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
+  const reload=()=>{if(going)return;const r=read(),now=Date.now();
+    if(r.v==newer&&(r.n>=4||r.n>=2&&now-r.t<WAIT))return;   // tried twice already: give the server time, try later
+    const n=r.v==newer?r.n+1:1;going=true;try{sessionStorage.setItem(KEY,JSON.stringify({v:newer,n,t:now}))}catch(e){}
+    // wait until the page has finished starting up: the app writes the trip into the address as it starts, and in
+    // Chrome and Brave that quietly cancels a reload asked for a moment earlier
+    const go=()=>setTimeout(()=>{if(n==1){location.reload();return}
+      // a plain reload still got the old page: ask for the page under a new address the browser hasn't kept
+      const u=new URL(location.href);u.searchParams.set("v",newer+(n>2?"-"+n:""));location.replace(u.href)},50);
+    if(document.readyState=="loading")addEventListener("DOMContentLoaded",go,{once:true});else go()};
+  const check=(now_ok)=>{const now=Date.now();if(now-last<30e3){if(now_ok&&newer)reload();return}last=now;
+    fetch("version.json?t="+now,{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{
+      if(!j||!j.v||j.v==BUILD)return;newer=j.v;
+      if(now_ok||document.visibilityState=="hidden"||Date.now()-used>IDLE)reload()}).catch(()=>{})};
+  check(true);
+  for(const ev of ["pointerdown","keydown","wheel","touchstart"])addEventListener(ev,()=>{used=Date.now()},{passive:true,capture:true});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")check(true);else if(newer)reload()});
+  addEventListener("pageshow",e=>{if(e.persisted){last=0;check(true)}});   // back from the browser's page cache
+  addEventListener("focus",()=>check(false));addEventListener("online",()=>{last=0;check(false)});
+  setInterval(()=>{if(newer&&(document.visibilityState=="hidden"||Date.now()-used>IDLE))reload();else if(Date.now()-last>WAIT)check(false)},60e3);
+})();
+</script>
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Flight Master: Forever">

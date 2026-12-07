@@ -1,25 +1,4 @@
 {
-// ---- picking up a new version by itself ----
-// The site has no offline cache, but browsers still keep the page: Safari and the Home Screen app reopen it straight
-// from memory, and GitHub Pages lets browsers reuse the page for 10 minutes. build.py stamps each build with BUILD and
-// writes the same stamp to version.json. On load, and whenever the page comes back to the screen, ask the server for
-// version.json (never from cache); if the stamp differs, reload. The trip is in the address, so it survives the reload.
-const BUILD="__BUILD__";
-(()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
-  const KEY="fmf-reload-for";let last=0;
-  const check=()=>{const now=Date.now();if(now-last<30000)return;last=now;
-    fetch("version.json?t="+now,{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{
-      if(!j||!j.v||j.v==BUILD)return;
-      let tried=null;try{tried=sessionStorage.getItem(KEY)}catch(e){}
-      if(tried==j.v+"+")return;                          // tried twice already: leave it for the next visit
-      try{sessionStorage.setItem(KEY,tried==j.v?j.v+"+":j.v)}catch(e){}
-      if(tried!=j.v){location.reload();return}
-      // a plain reload still got the old page: ask for the page under a new address the browser hasn't kept
-      const u=new URL(location.href);u.searchParams.set("v",j.v);location.replace(u.href)}).catch(()=>{})};
-  check();
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")check()});
-  addEventListener("pageshow",e=>{if(e.persisted){last=0;check()}});   // back from Safari's page cache
-})();
 // ---- where Zephras Isle sits on the world map ----
 // Blizzard gives it no world-map position (it floats in Skywall), so it's placed here by hand: the center of the
 // island in world-map units (the map is 3006 x 2004) and a size factor (1 = true scale, same yards as the continents).
