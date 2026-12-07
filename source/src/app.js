@@ -29,6 +29,8 @@ const ISLE_AT={x:1410,y:480,scale:1};
   const W=L.size[0]*sx,H=L.size[1]*sy,x0=ISLE_AT.x-W/2,y0=ISLE_AT.y-H/2;
   const P=([px,py])=>[+(x0+(px-L.crop[0])*sx).toFixed(1),+(y0+(py-L.crop[1])*sy).toFixed(1)];
   G.isle=[x0,y0,W,H];
+  // its own minimap tiles (source/data-tools/zephras-minimap.py) are listed in the same zone-map pixels and move with it
+  G.isleMini=(G.isleMini||[]).map(([f,px,py,w,h])=>[f,...P([px,py]),+(w*sx).toFixed(3),+(h*sy).toFixed(3)]);
   for(const n of G.nodes){const p=L.nodes[n[0]];if(p){const q=P(p);n[4]=q[0];n[5]=q[1]}}
   for(const r in L.sails){const pcs=G.sails[r];if(pcs)pcs[pcs.length-1]=L.sails[r].map(P)}
   G.skydocks=(G.skydocks||[]).concat(L.docks.map(([p,r])=>["b",...P(p),[r]]));
@@ -346,7 +348,7 @@ const artMove=()=>{if(!artF)return;const o=viewO(vb,mapBox()),S=artF.k/o.k;
   art.style.transform=`translate3d(${(artF.x0-o.x0)/o.k-OX}px,${(artF.y0-o.y0)/o.k-OY}px,0) scale(${S})`};/* the layer's corner sits OX, OY off screen, as the svg's does */
 // layers bottom to top, by file: a picture keeps its place in the stack however many others come and go (a change of
 // stacking would repaint the whole layer)
-const ART_Z=["sh","azeroth","bake/near","bake/deep","hires3","gaps","zones","cities","minimap","caves","isle"];
+const ART_Z=["sh","azeroth","bake/near","bake/deep","hires3","gaps","zones","cities","minimap","caves","isle","zephras"];
 const artZ=a=>a.sh?0:ART_Z.findIndex(p=>a.src.startsWith(p));
 function artSync(A,moving){const o=viewO(vb,mapBox());
   if(!moving&&(!artF||Math.abs(artF.k/o.k-1)>1e-9)){artF=o;for(const [key,el] of artEls)artPlace(el,el._a)}
@@ -368,7 +370,7 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
 // screen, and the next zoom in on what's on screen, would show (as OpenMap loads its next layer's files a little
 // before it hands over), so arriving there shows finished pictures. Nearest first, about WARM_KB a stop (by each
 // kind of file's usual size); none on a data-saving or slow connection
-const WARM_KB=3000,WARM_SZ={bake:1500,minimap:200,zones:500,cities:700,gaps:1000,hires3:110,caves:130};
+const WARM_KB=3000,WARM_SZ={bake:1500,minimap:200,zephras:130,zones:500,cities:700,gaps:1000,hires3:110,caves:130};
 let warmT=0;const warmed=new Set();
 function warm(){clearTimeout(warmT);warmT=setTimeout(()=>{if(live)return;if(document.readyState!="complete"){addEventListener("load",warm,{once:true});return}
     const c=navigator.connection;if(c&&(c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||"")))return;
@@ -417,6 +419,8 @@ function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+
   // Zephras Isle floats in Skywall (the plane of air); Blizzard gives it no place on Azeroth, so it is drawn in the open sky north of the Maelstrom, at true scale
   // (its halo and drop shadow are baked into the picture: source/data-tools/bake-sprites.js)
   if(G.isle){const [ix,iy,iw,ih]=G.isle;A.push({src:"isle-baked.webp",x:ix-.3*iw,y:iy-.3*ih,w:1.6*iw,h:1.7*ih,op:1})}
+  // and its own minimap over it, at the same zoom as the continents' (the island has a minimap of its own, Map 2991)
+  if(mop>0&&G.isleMini)for(const t of G.isleMini)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3]+0.2,h:t[4]+0.2,op:mop});
   return A}
 function draw(){
   const pw=(svg.clientWidth-2*OX)||900,ph=(svg.clientHeight-2*OY)||600;const k=Math.max(vb.w/pw,vb.h/ph);
