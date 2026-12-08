@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="bdc6fd38f034";
+const BUILD="20f393dc3ec0";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -274,22 +274,21 @@ ol.steps.nlopen .nofp[data-no]{display:inline}ol.steps.nlopen .hops{display:bloc
 .legend{position:fixed;right:calc(72px + var(--sar));bottom:calc(16px + var(--sab));background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px;z-index:3;max-width:calc(100% - 480px)}
 .legend .lic{width:19px;height:19px;margin:-5px 3px -4px -2px;vertical-align:middle}
 .sugg .ric{width:20px;height:20px;margin:-4px 5px -5px -3px;vertical-align:middle}
-/* the map's tooltip and the clicked point's card share the game's tooltip look: a dark blue box with a silver edge, the
-   name in gold, details in white, the faction in its color and the level range in the map's pale gold */
-.tip,.pop{background:linear-gradient(180deg,#0e142c,#060814);border:1.5px solid #a7a9b0;border-radius:5px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px rgba(255,255,255,.08),0 6px 18px rgba(0,0,0,.55);color:#fff;font-family:var(--sys);font-size:13px;line-height:1.4;color-scheme:dark}
-.tip{position:fixed;z-index:7;pointer-events:none;min-width:170px;max-width:290px;padding:7px 10px 8px}.tip[hidden]{display:none}
-.tip h4,.pop h4{margin:0 0 1px;font-size:15px;font-weight:600;color:#ffd100}
-.tA{color:#6aa5ff}.tH{color:#ff5a4f}.tB{color:#f3d9a4}.tg{color:#9aa0a6}.tLv{color:#ffd96a;font-weight:700}.tNew{color:#ffcf4a}.tHs{color:#8fd3ff}
-.tHint{color:#1eff00;font-size:12px;margin-top:4px}.tSep{height:1px;background:rgba(255,255,255,.14);margin:5px 0}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
-.legend .lnew{margin-right:5px;vertical-align:-1px}
+/* the map's tooltip and the clicked point's card are the panel's own card (light or dark with the device), with the
+   name on a strip of the faction's banner and its gold trim, like the panel's header */
+.tip,.pop{background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.28);font-family:var(--sys);font-size:13px;line-height:1.4;overflow:hidden}
+.tip{position:fixed;z-index:7;pointer-events:none;min-width:170px;max-width:290px;padding:8px 12px 9px}.tip[hidden]{display:none}
+.tip h4,.pop h4{font-weight:700;background:var(--banner);color:#fff;border-bottom:2px solid var(--trim);text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.tip h4{margin:-8px -12px 6px;padding:7px 12px;font-size:15px}.pop h4{margin:-10px -12px 8px;padding:9px 12px;font-size:16px}
+.tA{color:var(--A);font-weight:600}.tH{color:var(--H);font-weight:600}.tB{color:var(--gold);font-weight:600}.tg{color:var(--mute)}.tLv{color:var(--gold);font-weight:700}.tNew{color:var(--gold);font-weight:600}.tHs{color:var(--acc)}
+.tHint{color:var(--acc);font-size:12px;margin-top:4px}.tSep{height:1px;background:var(--rule);margin:5px 0}
 .pop{position:fixed;z-index:6;width:260px;padding:10px 12px 12px;font-size:14px}
 .pop .row{display:flex;gap:6px;margin-top:10px}
-.pop .btn{background:#2a2112;border-color:#6b5a3a;color:#ffd100;border-radius:6px}.pop .btn.pri{background:var(--route);border-color:#b98500;color:#1b1208}.pop .linkbtn{color:#b4bac0}.pop .pRide{margin-top:6px;font-size:13px}
+.pop .pRide{margin-top:6px;font-size:13px}
 .btn{flex:1;font:inherit;font-weight:700;font-size:14px;padding:8px 10px;min-height:38px;border-radius:9px;border:1px solid var(--rule);background:var(--field);color:var(--ink);cursor:pointer}
 .btn.pri{background:var(--route);border-color:#b98500;color:#1b1208}
-.pop details{margin-top:8px;font-size:14px}.pop summary{cursor:pointer;color:#b4bac0}
-.pop table{width:100%;border-collapse:collapse;margin-top:4px}.pop td{padding:3px 2px;border-bottom:1px solid rgba(255,255,255,.12)}.pop td.n{text-align:right;white-space:nowrap;color:#d8d8d8}
+.pop details{margin-top:8px;font-size:14px}.pop summary{cursor:pointer;color:var(--mute)}
+.pop table{width:100%;border-collapse:collapse;margin-top:4px}.pop td{padding:3px 2px;border-bottom:1px solid var(--rule)}.pop td.n{text-align:right;white-space:nowrap;color:var(--mute)}
 .hset{display:block;margin-top:8px;font-size:13.5px}
 .badge.fB{background:var(--B)!important;color:#2a1d08;box-shadow:inset 0 0 0 1px var(--Bline)}
 i.fB{background:var(--B)!important;box-shadow:inset 0 0 0 1.5px var(--Bline)}
