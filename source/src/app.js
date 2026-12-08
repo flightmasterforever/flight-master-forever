@@ -289,7 +289,10 @@ function nodeTip(id){const o=N[id];let h=tipHead(id);
 function dockTip(d){const t0=TR.find(t=>t[1]==d.route),kind=t0?t0[0]:"Boat",fs=t0?t0[2]:"";
   const fl=fs.includes("A")&&fs.includes("H")?TIPF.B:fs.includes("A")?TIPF.A:fs.includes("H")?TIPF.H:"";
   let h;
-  if(d.route==LOOP)h=`<h4>${kind} loop</h4><div>Menethil Harbor → Southshore → Auberdine → Menethil Harbor</div><div class="tg">Sails one way only</div>`;
+  // the Menethil-Southshore-Auberdine boat sails a one-way loop: each pier names its next stop, then the rest of the way round
+  if(d.route==LOOP){const ring=["Menethil Harbor","Southshore","Auberdine"],i=Math.max(0,ring.findIndex(n=>d.town!=null&&N[d.town].name==n)),
+      r=[0,1,2,3].map(k=>ring[(i+k)%3]);
+    h=`<h4>${kind} to ${r[1]}</h4><div>${r.map(n=>`<span class="nw">${n}</span>`).join(" → ")}</div><div class="tg">Sails this loop in one direction only</div>`}
   else{const pairs=d.pairs||TR.filter(t=>t[1]==d.route).map(t=>[t[3],t[4]]),seen=[];
     for(const [a,b] of pairs){const k=[a,b].sort().join();if(!seen.some(q=>q.k==k))seen.push({k,a,b})}
     // the pier's own end: its town, or else whichever end is nearest it (skyship towers have no path to place them by)
