@@ -275,7 +275,8 @@ const tIco=f=>`<span class="tIc">${f=="B"?CREST.A+CREST.H:f.startsWith("<")?f:CR
 const tTitle=(t,f)=>`<h4><span>${t}</span>${tIco(f)}</h4>`;
 const zNm=id=>N[id].name+(/Zephras/.test(N[id].zone||"")?" (Zephras Isle)":"");
 // what leaves a flight point besides flights: "2 boats · 1 zeppelin"
-function rideCount(id){const by={};for(const t of TR)if(tUse(t)&&(t[3]==id||t[4]==id))(by[t[0]]=by[t[0]]||new Set).add(t[1]);
+// (shared towns such as Booty Bay have a flight point per faction; the boat is tied to one of them, so match by name)
+function rideCount(id){const by={},nm=N[id].name,at=i=>i==id||N[i]&&N[i].name==nm;for(const t of TR)if(tUse(t)&&(at(t[3])||at(t[4])))(by[t[0]]=by[t[0]]||new Set).add(t[1]);
   return Object.entries(by).map(([k,v])=>`${v.size} ${k.toLowerCase()}${v.size>1?"s":""}`)}
 // the name, place and kind of a map point: shared by the hover box and the click card
 function tipHead(id,card){const o=N[id],fc=facOf(o);let h=tTitle(esc(o.name),o.inst?`<img src="icons/${o.raid?"raid":"dungeon"}.png" alt="">`:fc)+`<div>${esc(o.zone)}</div>`;
