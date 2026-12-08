@@ -292,8 +292,11 @@ function dockTip(d){const t0=TR.find(t=>t[1]==d.route),kind=t0?t0[0]:"Boat",fs=t
   if(d.route==LOOP)h=`<h4>${kind} loop</h4><div>Menethil Harbor → Southshore → Auberdine → Menethil Harbor</div><div class="tg">Sails one way only</div>`;
   else{const pairs=d.pairs||TR.filter(t=>t[1]==d.route).map(t=>[t[3],t[4]]),seen=[];
     for(const [a,b] of pairs){const k=[a,b].sort().join();if(!seen.some(q=>q.k==k))seen.push({k,a,b})}
-    const others=[...new Set(seen.flatMap(q=>[q.a,q.b]).filter(i=>i!=d.town))];
-    h=`<h4>${kind}${d.town!=null&&others.length?` to ${others.map(zNm).join(", ")}`:""}</h4>`+seen.map(q=>`<div>${zNm(q.a)} ↔ ${zNm(q.b)}</div>`).join("");
+    // the pier's own end: its town, or else whichever end is nearest it (skyship towers have no path to place them by)
+    const ends=[...new Set(seen.flatMap(q=>[q.a,q.b]))],px=d.x0??d.x,py=d.y0??d.y,
+      home=d.town??ends.reduce((m,i)=>m==null||Math.hypot(N[i].x-px,N[i].y-py)<Math.hypot(N[m].x-px,N[m].y-py)?i:m,null),
+      others=ends.filter(i=>i!=home);
+    h=`<h4>${kind}${home!=null&&others.length?` to ${others.map(zNm).join(", ")}`:""}</h4>`+seen.map(q=>`<div>${zNm(q.a)} ↔ ${zNm(q.b)}</div>`).join("");
     if(seen.length==1&&N[seen[0].a].zone!=N[seen[0].b].zone)h+=`<div class="tg">${esc(N[seen[0].a].zone)} to ${esc(N[seen[0].b].zone)}</div>`}
   if(fl)h+=`<div>${fl}</div>`;if(NEWR.has(d.route))h+=`<div class="tNew">New in Forever</div>`;
   return h}
