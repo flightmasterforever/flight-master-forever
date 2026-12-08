@@ -156,7 +156,7 @@ const findNode=(name,f)=>Object.values(N).find(o=>o.name==name&&o.f.has(f)&&!o.d
 let fac="A",ch={hearth:{A:null,H:null},mage:0,druid:false,gadget:false,ever:false,gnome:false};
 try{fac=localStorage.getItem("fmf-fac")||"A";const c=JSON.parse(localStorage.getItem("fmf-char")||"null");if(c)ch={...ch,...c,hearth:{...ch.hearth,...(c.hearth||{})}}}catch(e){}
 const save=()=>{try{localStorage.setItem("fmf-fac",fac);localStorage.setItem("fmf-char",JSON.stringify(ch))}catch(e){}};
-let from=null,to=null,routes=[],ri=0,popId=null;
+let from=null,to=null,routes=[],ri=0,popId=null,tipKey=null,tipRaf=0;
 let vias=[];/* stops on the way, in order (null: a stop row not filled in yet) */
 // flight points the player said they don't have, for this trip only ("Not learned?" in the directions).
 // They're cleared when the trip changes. You still learn a flight point by talking to its flight master, so the place
@@ -206,7 +206,7 @@ const setVB=()=>{clampVB();applyVB(mapBox());artMove()};
 let live=null;
 const mapBox=()=>live?live.r:screenBox();
 let redrawT=0;
-const liveStart=()=>{clearTimeout(redrawT);if(!live){live={vb:{...vb},r:screenBox()};svg.classList.add("moving")}};
+const liveStart=()=>{hideTip();clearTimeout(redrawT);if(!live){live={vb:{...vb},r:screenBox()};svg.classList.add("moving")}};
 const liveShow=()=>{if(live&&!live.raf)live.raf=requestAnimationFrame(liveFrame)};/* at most once a frame (two fingers send two moves) */
 const liveFrame=()=>{if(!live)return;live.raf=0;clampVB();const r=live.r,a=fitBox(live.vb,r),b=fitBox(vb,r);
   // the svg's corner sits OX, OY off screen; S and (tx,ty) move what was drawn to where the new view wants it
@@ -266,13 +266,44 @@ const inView=(x,y,w,h)=>{const m=Math.max(vb.w/Math.max(1,svg.clientWidth-2*OX),
 
 // labels never overlap: route names first, then flight points, then dungeons and the isle, then zone names.
 // A flight point's name tries the right, left, below and above its dot before it's hidden (hover still shows it)
-// hover text for a dock: what kind of transport leaves from it, and where to. "Boat: Booty Bay ↔ Ratchet"
-// hover text for a pier: what kind of transport leaves from it, and where to. "Boat: Booty Bay ↔ Ratchet"
-function dockTip(d){const t0=TR.find(t=>t[1]==d.route),kind=t0?t0[0]:"Boat",nm2=id=>N[id].name+(/Zephras/.test(N[id].zone||"")?" (Zephras Isle)":"");
-  if(d.route==LOOP)return `${kind}: Menethil Harbor → Southshore → Auberdine → Menethil Harbor (one way)`;
-  const pairs=d.pairs||TR.filter(t=>t[1]==d.route).map(t=>[t[3],t[4]]);const seen=[];
-  for(const [a,b] of pairs){const s=[a,b].map(nm2).sort().join(" ↔ ");if(!seen.includes(s))seen.push(s)}
-  return `${kind}: ${seen.join(", ")}`}
+// ---- tooltips: a game-style box (gold name, white details, green hint) when the mouse rests on a map point,
+// boat or zeppelin. On a phone, tapping a boat or zeppelin shows its box; tapping a point opens its card ----
+const TIPF={A:'<span class="tA">Alliance</span>',H:'<span class="tH">Horde</span>',B:'<span class="tB">Both factions</span>'};
+const zNm=id=>N[id].name+(/Zephras/.test(N[id].zone||"")?" (Zephras Isle)":"");
+// what leaves a flight point besides flights: "2 boats · 1 zeppelin"
+function rideCount(id){const by={};for(const t of TR)if(tUse(t)&&(t[3]==id||t[4]==id))(by[t[0]]=by[t[0]]||new Set).add(t[1]);
+  return Object.entries(by).map(([k,v])=>`${v.size} ${k.toLowerCase()}${v.size>1?"s":""}`)}
+// the name, place and kind of a map point: shared by the hover box and the click card
+function tipHead(id,card){const o=N[id],fc=facOf(o);let h=`<h4>${esc(o.name)}</h4><div>${esc(o.zone)}</div>`;
+  if(o.inst)h+=`<div>${o.raid?"Raid":"Dungeon"}</div><div class="tLv">Level ${o.lv}</div>`;
+  else{const kind=o.druid?"druid flight point":o.fp?"flight point":o.dock?"dock":"town";
+    h+=fc=="B"?`<div>${kind[0].toUpperCase()+kind.slice(1)} <span class="tg">·</span> ${TIPF.B}</div>`:`<div>${TIPF[fc]} ${kind}</div>`}
+  if(o.isNew)h+=`<div class="tNew">New in Forever</div>`;
+  if(!card&&!o.inst&&ch.hearth[fac]==id)h+=`<div class="tHs">Your hearthstone is set here</div>`;
+  return h}
+function nodeTip(id){const o=N[id];let h=tipHead(id);
+  if(!o.inst){const n=EDG.filter(e=>e[0]==id&&fly(e[0])&&fly(e[1])).length,r=rideCount(id),parts=(n?[`${n} direct flight${n>1?"s":""}`]:[]).concat(r);
+    if(parts.length)h+=`<div class="tSep"></div><div>${parts.join(" · ")}</div>`}
+  return h+`<div class="tHint">Click to ${o.inst?"plan a route here":"start or end a trip here"}</div>`}
+// a boat or zeppelin: where it goes, between which zones, and for whom. "Boat to Theramore"
+function dockTip(d){const t0=TR.find(t=>t[1]==d.route),kind=t0?t0[0]:"Boat",fs=t0?t0[2]:"";
+  const fl=fs.includes("A")&&fs.includes("H")?TIPF.B:fs.includes("A")?TIPF.A:fs.includes("H")?TIPF.H:"";
+  let h;
+  // the Menethil-Southshore-Auberdine boat sails a one-way loop: each pier names its next stop, then the rest of the way round
+  if(d.route==LOOP){const ring=["Menethil Harbor","Southshore","Auberdine"],i=Math.max(0,ring.findIndex(n=>d.town!=null&&N[d.town].name==n)),
+      r=[0,1,2,3].map(k=>ring[(i+k)%3]);
+    h=`<h4>${kind} to ${r[1]}</h4><div>${r.map(n=>`<span class="nw">${n}</span>`).join(" → ")}</div><div class="tg">Sails this loop in one direction only</div>`}
+  else{const pairs=d.pairs||TR.filter(t=>t[1]==d.route).map(t=>[t[3],t[4]]),seen=[];
+    for(const [a,b] of pairs){const k=[a,b].sort().join();if(!seen.some(q=>q.k==k))seen.push({k,a,b})}
+    // the pier's own end: its town, or else whichever end is nearest it (skyship towers have no path to place them by)
+    const ends=[...new Set(seen.flatMap(q=>[q.a,q.b]))],px=d.x0??d.x,py=d.y0??d.y,
+      home=d.town??ends.reduce((m,i)=>m==null||Math.hypot(N[i].x-px,N[i].y-py)<Math.hypot(N[m].x-px,N[m].y-py)?i:m,null),
+      others=ends.filter(i=>i!=home);
+    h=`<h4>${kind}${home!=null&&others.length?` to ${others.map(zNm).join(", ")}`:""}</h4>`+seen.map(q=>`<div>${zNm(q.a)} ↔ ${zNm(q.b)}</div>`).join("");
+    if(seen.length==1&&N[seen[0].a].zone!=N[seen[0].b].zone)h+=`<div class="tg">${esc(N[seen[0].a].zone)} to ${esc(N[seen[0].b].zone)}</div>`}
+  if(fl)h+=`<div>${fl}</div>`;if(NEWR.has(d.route))h+=`<div class="tNew">New in Forever</div>`;
+  return h}
+let PIER_SHOWN=[];
 let PIER_BOXES=[];
 // points every st map units along a route line, read from its path data (M, L, C and Q, as legD writes them) and
 // kept only inside box. The browser's own getPointAtLength walks the path from its start on every call, which on the
@@ -443,9 +474,9 @@ function draw(){
        for(const d of ds)for(const o of obs){const m=need+(o.inst?3*k:0),dx=d.x-o.x,dy=d.y-o.y,dd=Math.hypot(dx,dy);if(dd<m){const ux=dd>.01?dx/dd:-.7,uy=dd>.01?dy/dd:.7;d.x=o.x+ux*m;d.y=o.y+uy*m;moved=true}}
        for(let i=0;i<ds.length;i++)for(let q=i+1;q<ds.length;q++){const a=ds[i],b=ds[q],dx=b.x-a.x,dy=b.y-a.y,dd=Math.hypot(dx,dy);if(dd<gap){const ux=dd>.01?dx/dd:Math.cos(i+q),uy=dd>.01?dy/dd:Math.sin(i+q),push=(gap-dd)/2;a.x-=ux*push;a.y-=uy*push;b.x+=ux*push;b.y+=uy*push;moved=true}}
        if(!moved)break}}
-    PIER_BOXES=ds.map(d=>({x:d.x-R*.8,y:d.y-R*.8,w:R*1.6,h:R*1.6}));
-    for(const d of ds){const on=legs.some(l=>l.route==d.route&&(!d.pairs||d.pairs.some(([a,b])=>(l.a==a&&l.b==b)||(l.a==b&&l.b==a))||d.route==LOOP&&(l.a==d.town||l.b==d.town)));
-      s+=`<g style="pointer-events:auto;cursor:help"><title>${dockTip(d)}</title><image href="icons/${d.kd=="b"?"boat":"zeppelin"}-glow.png" x="${d.x-ic*.9}" y="${d.y-ic*.9}" width="${ic*1.8}" height="${ic*1.8}" opacity="${route&&!on?.85:1}"/></g>`}
+    PIER_SHOWN=ds;PIER_BOXES=ds.map(d=>({x:d.x-R*.8,y:d.y-R*.8,w:R*1.6,h:R*1.6}));
+    for(const [di,d] of ds.entries()){const on=legs.some(l=>l.route==d.route&&(!d.pairs||d.pairs.some(([a,b])=>(l.a==a&&l.b==b)||(l.a==b&&l.b==a))||d.route==LOOP&&(l.a==d.town||l.b==d.town)));
+      s+=`<g data-d="${di}" style="pointer-events:auto;cursor:help"><image href="icons/${d.kd=="b"?"boat":"zeppelin"}-glow.png" x="${d.x-ic*.9}" y="${d.y-ic*.9}" width="${ic*1.8}" height="${ic*1.8}" opacity="${route&&!on?.85:1}"/></g>`}
     s+=`</g>`}
   s+=`<g>`;
   // an entrance to both a dungeon and a raid (Blackrock Mountain) shows one icon, split half dungeon, half raid,
@@ -461,14 +492,14 @@ function draw(){
       // the level range sits under the icon, as on the game's map (it gives way to flight point names when crowded); where entrances share a spot, each name beside it
       // carries its own range, and with the names hidden one range for all of them sits under the icon
       const named=em||k<0.9,lvTag=mates.find(m=>vis(m))!=o.id||mates.length>1&&named?"":`<text class="lb lvl" data-p="${em?0:1.5}" x="${o.x}" y="${o.y+sz*.5+8.5*k}" text-anchor="middle" font-size="${(em?11.5:10)*k}" font-weight="700" fill="${LV_FILL}" stroke-width="${2.8*k}">${INSTLV[o.x+","+o.y]}</text>`;
-      s+=`<g class="n" data-n="${o.id}" style="cursor:pointer">${em?`<circle cx="${o.x}" cy="${o.y}" r="${sz*.36}" fill="none" stroke="var(--route)" stroke-width="${2.4*k}"/>`:""}${mixed&&iconBy[o.x+","+o.y]!=o.id?"":`<image href="${mixed?"icons/dungeon-raid.png":ic}" x="${o.x-sz/2}" y="${o.y-sz/2}" width="${sz}" height="${sz}"/>`}<circle cx="${o.x}" cy="${o.y}" r="${12*k}" fill="transparent"/>${lvTag}${em||k<0.9?`<text class="lb" data-p="${em?0:2}"${mates.length>1?` data-own="${o.x},${o.y}"`:""} x="${tx}" y="${ty}"${anchor} font-size="${(em?13.5:11)*k}" font-weight="${em?700:500}" fill="#fff" stroke-width="${3*k}">${esc(o.name)}${mates.length>1?` <tspan fill="${LV_FILL}" font-weight="700" font-size="${(em?12:10)*k}">${o.lv}</tspan>`:""}</text>`:`<title>${esc(o.name)} (${o.raid?"raid":"dungeon"} · ${o.lv})</title>`}</g>`;continue}
+      s+=`<g class="n" data-n="${o.id}" style="cursor:pointer">${em?`<circle cx="${o.x}" cy="${o.y}" r="${sz*.36}" fill="none" stroke="var(--route)" stroke-width="${2.4*k}"/>`:""}${mixed&&iconBy[o.x+","+o.y]!=o.id?"":`<image href="${mixed?"icons/dungeon-raid.png":ic}" x="${o.x-sz/2}" y="${o.y-sz/2}" width="${sz}" height="${sz}"/>`}<circle cx="${o.x}" cy="${o.y}" r="${12*k}" fill="transparent"/>${lvTag}${em||k<0.9?`<text class="lb" data-p="${em?0:2}"${mates.length>1?` data-own="${o.x},${o.y}"`:""} x="${tx}" y="${ty}"${anchor} font-size="${(em?13.5:11)*k}" font-weight="${em?700:500}" fill="#fff" stroke-width="${3*k}">${esc(o.name)}${mates.length>1?` <tspan fill="${LV_FILL}" font-weight="700" font-size="${(em?12:10)*k}">${o.lv}</tspan>`:""}</text>`:""}</g>`;continue}
     const r=(em?6.5:5)*k;
     const fill=`var(--${facOf(o)})`;
     const shape=o.dock?`<circle cx="${o.x}" cy="${o.y}" r="${(em?9:6)*k}" fill="transparent" stroke="${em?"var(--route)":"none"}" stroke-width="${2.4*k}"/>`:o.fp?`<circle cx="${o.x}" cy="${o.y}" r="${r}" fill="${fill}" stroke="${em?"var(--route)":facOf(o)=="B"?"var(--Bline)":"#fff"}" stroke-width="${(em?2.6:facOf(o)=="B"?1.8:1.4)*k}"/>`:`<rect x="${o.x-r}" y="${o.y-r}" width="${2*r}" height="${2*r}" rx="${(o.town?r:1.5*k)}" fill="#f3ead7" stroke="${em?"var(--route)":"#1b1208"}" stroke-width="${1.6*k}"/>`;
     const ring=o.isNew?`<circle cx="${o.x}" cy="${o.y}" r="${r+3*k}" fill="none" stroke="#ffcf4a" stroke-width="${2*k}"/>`:"";
     const showL=k<2||em;
-    const hb=isH?`<g transform="translate(${o.x-r-4*k},${o.y-r-4*k}) scale(${k})"><circle r="8" fill="#3a2a12" stroke="#ffcf4a" stroke-width="1.4"/><path d="M0-4.6L-4.4-.8V4h3.1V1.2h2.6V4h3.1V-.8z" fill="#ffcf4a"/><title>Your hearthstone</title></g>`:"";
-    s+=`<g class="n" data-n="${o.id}" style="cursor:pointer">${ring}${shape}${hb}<circle cx="${o.x}" cy="${o.y}" r="${13*k}" fill="transparent"/>${showL?`<text class="lb" data-p="${em?0:1}" data-fp="${o.x},${o.y},${r}" x="${o.x+r+4*k}" y="${o.y+4*k}" font-size="${(em?13.5:12)*k}" font-weight="${em?700:500}" fill="#fff" stroke-width="${3*k}">${esc(o.name)}</text>`:`<title>${esc(o.name)}</title>`}</g>`}
+    const hb=isH?`<g transform="translate(${o.x-r-4*k},${o.y-r-4*k}) scale(${k})"><circle r="8" fill="#3a2a12" stroke="#ffcf4a" stroke-width="1.4"/><path d="M0-4.6L-4.4-.8V4h3.1V1.2h2.6V4h3.1V-.8z" fill="#ffcf4a"/></g>`:"";
+    s+=`<g class="n" data-n="${o.id}" style="cursor:pointer">${ring}${shape}${hb}<circle cx="${o.x}" cy="${o.y}" r="${13*k}" fill="transparent"/>${showL?`<text class="lb" data-p="${em?0:1}" data-fp="${o.x},${o.y},${r}" x="${o.x+r+4*k}" y="${o.y+4*k}" font-size="${(em?13.5:12)*k}" font-weight="${em?700:500}" fill="#fff" stroke-width="${3*k}">${esc(o.name)}</text>`:""}</g>`}
   // the start and destination match the panel: a hollow ring at the start, a red pin standing on the destination
   if(from!=null&&N[from]&&vis(from)){const o=N[from];s+=`<g style="pointer-events:none"><circle cx="${o.x}" cy="${o.y}" r="${11*k}" fill="none" stroke="#fff" stroke-width="${5.5*k}"/><circle cx="${o.x}" cy="${o.y}" r="${11*k}" fill="none" stroke="#1b1208" stroke-width="${3*k}"/></g>`}
   for(const v of vias)if(v!=null&&N[v]&&vis(v)&&v!=from&&v!=to){const o=N[v];s+=`<circle style="pointer-events:none" cx="${o.x}" cy="${o.y}" r="${8*k}" fill="#fff" stroke="#1b1208" stroke-width="${3*k}"/>`}
@@ -725,13 +756,13 @@ const setHearth=id=>{ch.hearth[fac]=id;save();update(true)};
 combo($("hearthIn"),$("sgHearth"),$("xHearth"),setHearth,()=>ch.hearth[fac],hearthList,true);
 
 // ---- popover for a clicked point ----
-function openPop(id){popId=id;const o=N[id];const out=EDG.filter(e=>e[0]==id&&fly(e[0])&&fly(e[1])).sort((a,b)=>secs(a)-secs(b));
-  const fc=facOf(o),fb=o.inst?`<img class="pic" src="icons/${o.raid?"raid":"dungeon"}.png" alt=""><span class="badge" style="background:var(--${o.raid?"R":"Dg"})">${o.raid?"Raid":"Dungeon"}</span><span class="badge" style="background:#6b5a3a">Level ${o.lv}</span>`:`<span class="badge f${fc}" style="background:var(--${fc})">${FACN[fc]}</span>`+(o.fp?"":`<span class="badge" style="background:#6b5a3a">${o.dock?"Dock":"Town"}</span>`);
-  const canH=(o.fp||o.town)&&o.f.has(fac)&&!o.druid,isH=ch.hearth[fac]==id;
-  $("pop").innerHTML=`<h3>${esc(o.name)}</h3><div class="z">${esc(o.zone)} ${fb}${o.isNew?`<span class="badge" style="background:var(--new);color:#1b1b1b">New</span>`:""}</div>
+function openPop(id){popId=id;hideTip();const o=N[id];const out=EDG.filter(e=>e[0]==id&&fly(e[0])&&fly(e[1])).sort((a,b)=>secs(a)-secs(b));
+  const canH=(o.fp||o.town)&&o.f.has(fac)&&!o.druid,isH=ch.hearth[fac]==id,r=o.inst?[]:rideCount(id);
+  $("pop").innerHTML=`${tipHead(id,1)}
    <div class="row"><button class="btn" id="pFrom">Start here</button><button class="btn pri" id="pTo">Go here</button></div>
    ${canH?`<button class="linkbtn hset" id="pHearth">${isH?"✓ Your hearthstone is set here":"Set my hearthstone here"}</button>`:""}
-   ${out.length?`<details><summary>Direct flights (${out.length})</summary><table>${out.map(e=>`<tr><td>${esc(N[e[1]].name)}</td><td class="n">${fmtT(secs(e))}</td><td class="n">${money(e[2])}</td></tr>`).join("")}</table></details>`:""}`;
+   ${out.length?`<details><summary>Direct flights (${out.length})</summary><table>${out.map(e=>`<tr><td>${esc(N[e[1]].name)}</td><td class="n">${fmtT(secs(e))}</td><td class="n">${money(e[2])}</td></tr>`).join("")}</table></details>`:""}
+   ${r.length?`<div class="tg pRide">Also ${r.join(" · ")} from here</div>`:""}`;
   $("pop").hidden=false;$("pFrom").onclick=()=>setFrom(id);$("pTo").onclick=()=>setTo(id);if(canH)$("pHearth").onclick=()=>{setHearth(isH?null:id);openPop(id)};draw()}
 function closePop(){if(popId!=null){popId=null;$("pop").hidden=true;draw()}}
 function placePop(){if(popId==null)return;const o=N[popId],p=$("pop");const m=svg.getScreenCTM();if(!m)return;const pt=svg.createSVGPoint();pt.x=o.x;pt.y=o.y;const sp=pt.matrixTransform(m);
@@ -852,15 +883,29 @@ const toSvg=(cx,cy)=>{const r=mapBox();const k=Math.max(vb.w/r.width,vb.h/r.heig
 // the closest zoom: a view this many map units wide (about 520 yards, one minimap tile)
 const MINW=35;
 const zoomTo=(f,cx,cy)=>{const [x,y]=toSvg(cx,cy);const nw=Math.min(maxW(),Math.max(MINW,vb.w*f));const s=nw/vb.w;vb={x:x-(x-vb.x)*s,y:y-(y-vb.y)*s,w:nw,h:vb.h*s}};
-const zoomAt=(f,cx,cy)=>{zoomTo(f,cx,cy);setVB();draw()};
+const zoomAt=(f,cx,cy)=>{hideTip();zoomTo(f,cx,cy);setVB();draw()};
 let wheelT=0;
-svg.addEventListener("wheel",e=>{e.preventDefault();liveStart();zoomTo(e.deltaY>0?1.15:1/1.15,e.clientX,e.clientY);liveShow();clearTimeout(wheelT);wheelT=setTimeout(liveEnd,180)},{passive:false});
+svg.addEventListener("wheel",e=>{e.preventDefault();hideTip();liveStart();zoomTo(e.deltaY>0?1.15:1/1.15,e.clientX,e.clientY);liveShow();clearTimeout(wheelT);wheelT=setTimeout(liveEnd,180)},{passive:false});
 // two fingers pinch to zoom around the point between them (and pan as they move)
 const pinchAt=()=>{const [a,b]=[...touches.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
-svg.addEventListener("pointerdown",e=>{touches.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);
+// the tooltip box: shown beside the mouse (or the tapped icon on a phone), kept on screen
+function showTip(key,html,x,y){const t=$("tip");if(tipKey!==key){t.innerHTML=html;tipKey=key}t.hidden=false;
+  // (on a phone, kept above the sheet)
+  const w=t.offsetWidth,h=t.offsetHeight,bot=phone.matches?Math.min(innerHeight,card.getBoundingClientRect().top):innerHeight;
+  let l=x+16,tp=y+18;if(l+w>innerWidth-8)l=x-w-12;if(tp+h>bot-8)tp=y-h-12;
+  t.style.left=Math.max(8,l)+"px";t.style.top=Math.max(8,tp)+"px"}
+function hideTip(){if(tipKey!==null){tipKey=null;$("tip").hidden=true}}
+function hoverAt(x,y){const t=document.elementFromPoint(x,y),g=t&&svg.contains(t)&&t.closest(".n,[data-d]");
+  if(!g){hideTip();return}
+  if(g.dataset.n!=null){const id=+g.dataset.n;if(id==popId||!N[id]){hideTip();return}showTip("n"+id,nodeTip(id),x,y)}
+  else{const d=PIER_SHOWN[+g.dataset.d];if(!d){hideTip();return}showTip("d"+g.dataset.d,dockTip(d),x,y)}}
+svg.addEventListener("pointerleave",e=>{if(e.pointerType=="mouse")hideTip()});
+svg.addEventListener("pointerdown",e=>{hideTip();touches.set(e.pointerId,{x:e.clientX,y:e.clientY});svg.setPointerCapture(e.pointerId);
   if(touches.size==2){const m=pinchAt();const [x,y,k]=toSvg(m.x,m.y);pinch={d:m.d,x,y,k,vb:{...vb}};drag=null;moved=true;liveStart();return}
   if(touches.size>2)return;drag={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y};moved=false});
-svg.addEventListener("pointermove",e=>{if(touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+svg.addEventListener("pointermove",e=>{
+  if(e.pointerType=="mouse"&&!drag&&!pinch){const x=e.clientX,y=e.clientY;cancelAnimationFrame(tipRaf);tipRaf=requestAnimationFrame(()=>hoverAt(x,y))}
+  if(touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch&&touches.size>=2){const m=pinchAt(),r=mapBox();const nw=Math.min(maxW(),Math.max(MINW,pinch.vb.w*pinch.d/m.d)),s=nw/pinch.vb.w,k=pinch.k*s;
     vb={x:pinch.x-(m.x-r.left)*k,y:pinch.y-(m.y-r.top)*k,w:nw,h:pinch.vb.h*s};liveShow();return}
   if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){moved=true;svg.classList.add("drag")}
@@ -869,7 +914,11 @@ const lift=e=>{touches.delete(e.pointerId);if(pinch){if(touches.size<2){pinch=nu
 svg.addEventListener("pointercancel",e=>{lift(e);drag=null;svg.classList.remove("drag");liveEnd()});
 svg.addEventListener("pointerup",e=>{if(lift(e)||(moved&&!drag))return;svg.classList.remove("drag");const wasDrag=moved;drag=null;if(wasDrag){liveEnd();return}
   const t=document.elementFromPoint(e.clientX,e.clientY);const g=t&&t.closest(".n");
-  if(g)openPop(+g.dataset.n);else closePop()});
+  if(g){openPop(+g.dataset.n);return}
+  // on a phone there's no hover: tapping a boat or zeppelin shows its box until the next tap
+  const dk=t&&t.closest("[data-d]");closePop();
+  if(dk&&e.pointerType!="mouse"&&PIER_SHOWN[+dk.dataset.d]){const r=dk.getBoundingClientRect();showTip("d"+dk.dataset.d,dockTip(PIER_SHOWN[+dk.dataset.d]),r.left+r.width*.7,r.top+r.height*.7)}
+  else if(e.pointerType=="mouse")hoverAt(e.clientX,e.clientY)});
 const center=()=>{const r=screenBox();return[r.left+r.width/2,r.top+r.height/2]};
 $("zin").onclick=()=>zoomAt(1/1.4,...center());$("zout").onclick=()=>zoomAt(1.4,...center());$("zre").onclick=()=>{homeView();draw()};
 const ro=new ResizeObserver(()=>draw());ro.observe(svg);
