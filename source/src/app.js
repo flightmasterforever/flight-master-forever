@@ -269,12 +269,17 @@ const inView=(x,y,w,h)=>{const m=Math.max(vb.w/Math.max(1,svg.clientWidth-2*OX),
 // ---- tooltips: a game-style box (gold name, white details, green hint) when the mouse rests on a map point,
 // boat or zeppelin. On a phone, tapping a boat or zeppelin shows its box; tapping a point opens its card ----
 const TIPF={A:'<span class="tA">Alliance</span>',H:'<span class="tH">Horde</span>',B:'<span class="tB">Both factions</span>'};
+// the faction crests (or the dungeon, raid, boat or zeppelin icon) on the right of the tooltip's banner, like the crests on the panel's banner
+const CREST={A:'<img src="icons/crest-alliance.png" alt="">',H:'<img src="icons/crest-horde.png" alt="">'};
+const tIco=f=>`<span class="tIc">${f=="B"?CREST.A+CREST.H:f.startsWith("<")?f:CREST[f]||""}</span>`;
+const tTitle=(t,f)=>`<h4><span>${t}</span>${tIco(f)}</h4>`;
 const zNm=id=>N[id].name+(/Zephras/.test(N[id].zone||"")?" (Zephras Isle)":"");
 // what leaves a flight point besides flights: "2 boats · 1 zeppelin"
-function rideCount(id){const by={};for(const t of TR)if(tUse(t)&&(t[3]==id||t[4]==id))(by[t[0]]=by[t[0]]||new Set).add(t[1]);
+// (shared towns such as Booty Bay have a flight point per faction; the boat is tied to one of them, so match by name)
+function rideCount(id){const by={},nm=N[id].name,at=i=>i==id||N[i]&&N[i].name==nm;for(const t of TR)if(tUse(t)&&(at(t[3])||at(t[4])))(by[t[0]]=by[t[0]]||new Set).add(t[1]);
   return Object.entries(by).map(([k,v])=>`${v.size} ${k.toLowerCase()}${v.size>1?"s":""}`)}
 // the name, place and kind of a map point: shared by the hover box and the click card
-function tipHead(id,card){const o=N[id],fc=facOf(o);let h=`<h4>${esc(o.name)}</h4><div>${esc(o.zone)}</div>`;
+function tipHead(id,card){const o=N[id],fc=facOf(o);let h=tTitle(esc(o.name),o.inst?`<img src="icons/${o.raid?"raid":"dungeon"}.png" alt="">`:fc)+`<div>${esc(o.zone)}</div>`;
   if(o.inst)h+=`<div>${o.raid?"Raid":"Dungeon"}</div><div class="tLv">Level ${o.lv}</div>`;
   else{const kind=o.druid?"druid flight point":o.fp?"flight point":o.dock?"dock":"town";
     h+=fc=="B"?`<div>${kind[0].toUpperCase()+kind.slice(1)} <span class="tg">·</span> ${TIPF.B}</div>`:`<div>${TIPF[fc]} ${kind}</div>`}
@@ -287,19 +292,20 @@ function nodeTip(id){const o=N[id];let h=tipHead(id);
   return h+`<div class="tHint">Click to ${o.inst?"plan a route here":"start or end a trip here"}</div>`}
 // a boat or zeppelin: where it goes, between which zones, and for whom. "Boat to Theramore"
 function dockTip(d){const t0=TR.find(t=>t[1]==d.route),kind=t0?t0[0]:"Boat",fs=t0?t0[2]:"";
-  const fl=fs.includes("A")&&fs.includes("H")?TIPF.B:fs.includes("A")?TIPF.A:fs.includes("H")?TIPF.H:"";
+  const ico=`<img src="icons/${d.kd=="b"?"boat":"zeppelin"}-m.png" alt="">`;
+  const ff=fs.includes("A")&&fs.includes("H")?"B":fs.includes("A")?"A":fs.includes("H")?"H":"",fl=ff?TIPF[ff]:"";
   let h;
   // the Menethil-Southshore-Auberdine boat sails a one-way loop: each pier names its next stop, then the rest of the way round
   if(d.route==LOOP){const ring=["Menethil Harbor","Southshore","Auberdine"],i=Math.max(0,ring.findIndex(n=>d.town!=null&&N[d.town].name==n)),
       r=[0,1,2,3].map(k=>ring[(i+k)%3]);
-    h=`<h4>${kind} to ${r[1]}</h4><div>${r.map(n=>`<span class="nw">${n}</span>`).join(" → ")}</div><div class="tg">Sails this loop in one direction only</div>`}
+    h=tTitle(`${kind} to ${r[1]}`,ico)+`<div>${r.map(n=>`<span class="nw">${n}</span>`).join(" → ")}</div><div class="tg">Sails this loop in one direction only</div>`}
   else{const pairs=d.pairs||TR.filter(t=>t[1]==d.route).map(t=>[t[3],t[4]]),seen=[];
     for(const [a,b] of pairs){const k=[a,b].sort().join();if(!seen.some(q=>q.k==k))seen.push({k,a,b})}
     // the pier's own end: its town, or else whichever end is nearest it (skyship towers have no path to place them by)
     const ends=[...new Set(seen.flatMap(q=>[q.a,q.b]))],px=d.x0??d.x,py=d.y0??d.y,
       home=d.town??ends.reduce((m,i)=>m==null||Math.hypot(N[i].x-px,N[i].y-py)<Math.hypot(N[m].x-px,N[m].y-py)?i:m,null),
       others=ends.filter(i=>i!=home);
-    h=`<h4>${kind}${home!=null&&others.length?` to ${others.map(zNm).join(", ")}`:""}</h4>`+seen.map(q=>`<div>${zNm(q.a)} ↔ ${zNm(q.b)}</div>`).join("");
+    h=tTitle(`${kind}${home!=null&&others.length?` to ${others.map(zNm).join(", ")}`:""}`,ico)+seen.map(q=>`<div>${zNm(q.a)} ↔ ${zNm(q.b)}</div>`).join("");
     if(seen.length==1&&N[seen[0].a].zone!=N[seen[0].b].zone)h+=`<div class="tg">${esc(N[seen[0].a].zone)} to ${esc(N[seen[0].b].zone)}</div>`}
   if(fl)h+=`<div>${fl}</div>`;if(NEWR.has(d.route))h+=`<div class="tNew">New in Forever</div>`;
   return h}
