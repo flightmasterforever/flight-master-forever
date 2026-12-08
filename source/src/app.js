@@ -448,16 +448,20 @@ function draw(){
       s+=`<g style="pointer-events:auto;cursor:help"><title>${dockTip(d)}</title><image href="icons/${d.kd=="b"?"boat":"zeppelin"}-glow.png" x="${d.x-ic*.9}" y="${d.y-ic*.9}" width="${ic*1.8}" height="${ic*1.8}" opacity="${route&&!on?.85:1}"/></g>`}
     s+=`</g>`}
   s+=`<g>`;
+  // an entrance to both a dungeon and a raid (Blackrock Mountain) shows one icon, split half dungeon, half raid,
+  // drawn once: by the one on the route if any (so it's drawn large), else the first shown
+  const emId=i=>onRoute.has(i)||i==from||i==to||i==popId||vias.includes(i),iconBy={};
+  for(const [at,ids] of Object.entries(INSTAT)){const sh=ids.filter(i=>vis(i));iconBy[at]=sh.find(emId)??sh[0]}
   for(const id in N){const o=N[id];if(!vis(id))continue;const em=onRoute.has(o.id)||o.id==from||o.id==to||o.id==popId||vias.includes(o.id);
     const isH=ch.hearth[fac]==o.id;if(o.town&&!em&&!isH)continue;
     if(o.inst){const sz=(em?40:27)*k,ic=o.raid?"icons/raid.png":"icons/dungeon.png";
       // entrances that share a spot (Blackrock Mountain, Ahn'Qiraj) stack their names; names flip left when a flight point's name sits to the right
-      const mates=INSTAT[o.x+","+o.y],row=mates.indexOf(o.id)-(mates.length-1)/2,left=Object.values(N).some(n=>!n.inst&&vis(n.id)&&n.x>o.x&&n.x-o.x<70&&Math.abs(n.y-o.y)<8);
+      const mates=INSTAT[o.x+","+o.y],mixed=mates.some(m=>N[m].raid)&&mates.some(m=>!N[m].raid),row=mates.indexOf(o.id)-(mates.length-1)/2,left=Object.values(N).some(n=>!n.inst&&vis(n.id)&&n.x>o.x&&n.x-o.x<70&&Math.abs(n.y-o.y)<8);
       const tx=left?o.x-sz*.34-3*k:o.x+sz*.34+3*k,ty=o.y+4*k+row*19.5*k,anchor=left?' text-anchor="end"':"";
       // the level range sits under the icon, as on the game's map (it gives way to flight point names when crowded); where entrances share a spot, each name beside it
       // carries its own range, and with the names hidden one range for all of them sits under the icon
       const named=em||k<0.9,lvTag=mates.find(m=>vis(m))!=o.id||mates.length>1&&named?"":`<text class="lb lvl" data-p="${em?0:1.5}" x="${o.x}" y="${o.y+sz*.5+8.5*k}" text-anchor="middle" font-size="${(em?11.5:10)*k}" font-weight="700" fill="${LV_FILL}" stroke-width="${2.8*k}">${INSTLV[o.x+","+o.y]}</text>`;
-      s+=`<g class="n" data-n="${o.id}" style="cursor:pointer">${em?`<circle cx="${o.x}" cy="${o.y}" r="${sz*.36}" fill="none" stroke="var(--route)" stroke-width="${2.4*k}"/>`:""}<image href="${ic}" x="${o.x-sz/2}" y="${o.y-sz/2}" width="${sz}" height="${sz}"/><circle cx="${o.x}" cy="${o.y}" r="${12*k}" fill="transparent"/>${lvTag}${em||k<0.9?`<text class="lb" data-p="${em?0:2}"${mates.length>1?` data-own="${o.x},${o.y}"`:""} x="${tx}" y="${ty}"${anchor} font-size="${(em?13.5:11)*k}" font-weight="${em?700:500}" fill="#fff" stroke-width="${3*k}">${esc(o.name)}${mates.length>1?` <tspan fill="${LV_FILL}" font-weight="700" font-size="${(em?12:10)*k}">${o.lv}</tspan>`:""}</text>`:`<title>${esc(o.name)} (${o.raid?"raid":"dungeon"} · ${o.lv})</title>`}</g>`;continue}
+      s+=`<g class="n" data-n="${o.id}" style="cursor:pointer">${em?`<circle cx="${o.x}" cy="${o.y}" r="${sz*.36}" fill="none" stroke="var(--route)" stroke-width="${2.4*k}"/>`:""}${mixed&&iconBy[o.x+","+o.y]!=o.id?"":`<image href="${mixed?"icons/dungeon-raid.png":ic}" x="${o.x-sz/2}" y="${o.y-sz/2}" width="${sz}" height="${sz}"/>`}<circle cx="${o.x}" cy="${o.y}" r="${12*k}" fill="transparent"/>${lvTag}${em||k<0.9?`<text class="lb" data-p="${em?0:2}"${mates.length>1?` data-own="${o.x},${o.y}"`:""} x="${tx}" y="${ty}"${anchor} font-size="${(em?13.5:11)*k}" font-weight="${em?700:500}" fill="#fff" stroke-width="${3*k}">${esc(o.name)}${mates.length>1?` <tspan fill="${LV_FILL}" font-weight="700" font-size="${(em?12:10)*k}">${o.lv}</tspan>`:""}</text>`:`<title>${esc(o.name)} (${o.raid?"raid":"dungeon"} · ${o.lv})</title>`}</g>`;continue}
     const r=(em?6.5:5)*k;
     const fill=`var(--${facOf(o)})`;
     const shape=o.dock?`<circle cx="${o.x}" cy="${o.y}" r="${(em?9:6)*k}" fill="transparent" stroke="${em?"var(--route)":"none"}" stroke-width="${2.4*k}"/>`:o.fp?`<circle cx="${o.x}" cy="${o.y}" r="${r}" fill="${fill}" stroke="${em?"var(--route)":facOf(o)=="B"?"var(--Bline)":"#fff"}" stroke-width="${(em?2.6:facOf(o)=="B"?1.8:1.4)*k}"/>`:`<rect x="${o.x-r}" y="${o.y-r}" width="${2*r}" height="${2*r}" rx="${(o.town?r:1.5*k)}" fill="#f3ead7" stroke="${em?"var(--route)":"#1b1208"}" stroke-width="${1.6*k}"/>`;
