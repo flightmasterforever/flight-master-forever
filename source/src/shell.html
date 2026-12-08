@@ -277,9 +277,11 @@ ol.steps.nlopen .nofp[data-no]{display:inline}ol.steps.nlopen .hops{display:bloc
 /* the map's tooltip and the clicked point's card are the panel's own card (light or dark with the device), with the
    name on a strip of the faction's banner and its gold trim, like the panel's header */
 .tip,.pop{background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.28);font-family:var(--sys);font-size:13px;line-height:1.4;overflow:hidden}
-.tip{position:fixed;z-index:7;pointer-events:none;min-width:170px;max-width:290px;padding:8px 12px 9px}.tip[hidden]{display:none}
+.tip{position:fixed;z-index:7;pointer-events:none;min-width:170px;max-width:340px;padding:8px 12px 9px}.tip[hidden]{display:none}
 .tip h4,.pop h4{font-weight:700;background:var(--banner);color:#fff;border-bottom:2px solid var(--trim);text-shadow:0 1px 2px rgba(0,0,0,.4)}
-.tip h4{margin:-8px -12px 6px;padding:7px 12px;font-size:15px}.pop h4{margin:-10px -12px 8px;padding:9px 12px;font-size:16px}
+.tip h4,.pop h4{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tip h4{margin:-8px -12px 6px;padding:7px 10px 7px 12px;font-size:15px}.pop h4{margin:-10px -12px 8px;padding:9px 10px 9px 12px;font-size:16px}
+.tIc{display:flex;gap:2px;flex:none;margin:-5px 0}.tIc:empty{display:none}.tIc img{width:28px;height:28px;display:block;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 3px rgba(0,0,0,.8))}.pop .tIc img{width:32px;height:32px}
 .tA{color:var(--A);font-weight:600}.tH{color:var(--H);font-weight:600}.tB{color:var(--gold);font-weight:600}.tg{color:var(--mute)}.tLv{color:var(--gold);font-weight:700}.tNew{color:var(--gold);font-weight:600}.tHs{color:var(--acc)}
 .tip .nw{white-space:nowrap}.tHint{color:var(--acc);font-size:12px;margin-top:4px}.tSep{height:1px;background:var(--rule);margin:5px 0}
 .pop{position:fixed;z-index:6;width:260px;padding:10px 12px 12px;font-size:14px}
