@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="d83e385d16ac";
+const BUILD="896de2c09c01";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -583,6 +583,8 @@ const INST=[[-201,"Shadowfang Keep","Silverpine Forest",0,20,30,2087.2,681.1],[-
  [-220,"Zul'Gurub","Stranglethorn Vale",1,60,60,2275.3,1467],[-225,"Ruins of Ahn'Qiraj","Silithus",1,60,60,482.1,1536.6],[-226,"Temple of Ahn'Qiraj","Silithus",1,60,60,482.1,1536.6]];
 for(const [id,name,zone,raid,a,b,x,y,nw] of INST)N[id]={id,name,zone,f:new Set(["A","H"]),x,y,isNew:nw?1:0,druid:0,fp:false,dock:false,town:false,inst:true,raid:!!raid,lv:a==b?`${a}`:`${a}–${b}`};
 const INSTAT={};for(const o of Object.values(N))if(o.inst)(INSTAT[o.x+","+o.y]=INSTAT[o.x+","+o.y]||[]).push(o.id);
+// level ranges are the game's own Group Finder levels (OpenMap Places.lua, build 1.60.1.70888); one range per spot
+const INSTLV={},LV_FILL="#ffd96a";for(const [at,ids] of Object.entries(INSTAT)){const r=INST.filter(i=>ids.includes(i[0])),a=Math.min(...r.map(i=>i[4])),b=Math.max(...r.map(i=>i[5]));INSTLV[at]=a==b?`${a}`:`${a}–${b}`}
 // boat docks and zeppelin towers (positions from the OpenMap addon's Places.lua); [kind b|z, x, y, routes]
 const DOCKS=[["b", 841.6, 1060.4, ["Booty Bay - Ratchet"]], ["b", 2153.7, 1625.8, ["Booty Bay - Ratchet"]], ["z", 2177.3, 1503.8, ["Grom'gol - Orgrimmar", "Orgrimmar Zepplins"]], ["z", 894.5, 901.9, ["Grom'gol - Orgrimmar", "Orgrimmar Zepplins"]], ["b", 2232.3, 928.2, ["Menethil Ships", "Menethil - Southshore - Auberdine"]], ["b", 901.9, 1262.1, ["Menethil Ships"]], ["b", 515.8, 421.5, ["Rut'theran - Auberdine"]], ["b", 533.4, 551.3, ["Rut'theran - Auberdine", "Menethil - Southshore - Auberdine", "Stormwind - Auberdine"]], ["z", 2177.1, 526.8, ["Orgrimmar Zepplins"]], ["b", 364.2, 1274.2, ["Feathermoon - Feralas"]], ["b", 420.6, 1284.3, ["Feathermoon - Feralas"]], ["b", 2230.2, 739.7, ["Menethil - Southshore - Auberdine"]], ["b", 915.9, 1457.5, ["Steamwheedle Port - Powderfuse Port"]], ["b", 2583.1, 1219.2, ["Steamwheedle Port - Powderfuse Port"]], ["b", 2102.5, 1247.6, ["Stormwind - Auberdine"]]];
 DOCKS.push(...(G.skydocks||[]));
@@ -851,7 +853,7 @@ function declutter(k){
     // a zone name can sit anywhere inside its zone: the middle first, then up, down, left, right and the corners
     const zspots=t.dataset.zr?(([x,y,w,h])=>{const cx=x+w/2,cy=y+h/2,o=[];for(const [dx,dy] of [[0,0],[0,-.25],[0,.25],[-.22,0],[.22,0],[-.2,-.22],[.2,-.22],[-.2,.22],[.2,.22],[0,-.38],[0,.38]])o.push([cx+dx*w,cy+dy*h,"middle"]);return o})(t.dataset.zr.split(",").map(Number)):null;
     const spots=zspots||(t.dataset.fp?(([x,y,r])=>[[x+r+4*k,y+4*k,"start"],[x-r-4*k,y+4*k,"end"],[x,y+r+13*k,"middle"],[x,y-r-5*k,"middle"]])(t.dataset.fp.split(",").map(Number)):[null]);
-    const own=t.dataset.fp?t.dataset.fp.split(",").map(Number):null;let ok=false;
+    const own=t.dataset.fp?t.dataset.fp.split(",").map(Number):t.dataset.own?t.dataset.own.split(",").map(Number):null;let ok=false;
     // a flight point's name may sit over a boat icon as a last resort, rather than be hidden
     for(const pass of p==1?[0,1]:[0]){if(ok)break;for(const sp of spots){if(sp){t.setAttribute("x",sp[0]);t.setAttribute("y",sp[1]);t.setAttribute("text-anchor",sp[2])}
       const bb=t.getBBox(),b={x:bb.x-pad,y:bb.y-pad,w:bb.width+2*pad,h:bb.height+2*pad};
@@ -859,7 +861,7 @@ function declutter(k){
       const onLine=p>0&&lineBits.some(q=>b.x<q.x+q.w&&b.x+b.w>q.x&&b.y<q.y+q.h&&b.y+b.h>q.y);
       if(p==0||(!clash&&!onLine)){placed.push(b);ok=true;break}}}
     if(!ok){if(spots[0]){t.setAttribute("x",spots[0][0]);t.setAttribute("y",spots[0][1]);t.setAttribute("text-anchor",spots[0][2])}
-      t.style.display="none";const g=t.parentNode;if(g&&g.classList&&g.classList.contains("n")&&!g.querySelector("title")){const ti=document.createElementNS("http://www.w3.org/2000/svg","title");ti.textContent=t.textContent;g.appendChild(ti)}}}
+      t.style.display="none";const g=t.parentNode;if(!t.classList.contains("lvl")&&g&&g.classList&&g.classList.contains("n")&&!g.querySelector("title")){const ti=document.createElementNS("http://www.w3.org/2000/svg","title");ti.textContent=t.textContent;g.appendChild(ti)}}}
 }
 // the seas: [x, y, letter size (map units), name]
 const BT=512;/* baked tile size, in map units */
@@ -999,8 +1001,11 @@ function draw(){
     if(o.inst){const sz=(em?40:27)*k,ic=o.raid?"icons/raid.png":"icons/dungeon.png";
       // entrances that share a spot (Blackrock Mountain, Ahn'Qiraj) stack their names; names flip left when a flight point's name sits to the right
       const mates=INSTAT[o.x+","+o.y],row=mates.indexOf(o.id)-(mates.length-1)/2,left=Object.values(N).some(n=>!n.inst&&vis(n.id)&&n.x>o.x&&n.x-o.x<70&&Math.abs(n.y-o.y)<8);
-      const tx=left?o.x-sz*.34-3*k:o.x+sz*.34+3*k,ty=o.y+4*k+row*14*k,anchor=left?' text-anchor="end"':"";
-      s+=`<g class="n" data-n="${o.id}" style="cursor:pointer">${em?`<circle cx="${o.x}" cy="${o.y}" r="${sz*.36}" fill="none" stroke="var(--route)" stroke-width="${2.4*k}"/>`:""}<image href="${ic}" x="${o.x-sz/2}" y="${o.y-sz/2}" width="${sz}" height="${sz}"/><circle cx="${o.x}" cy="${o.y}" r="${12*k}" fill="transparent"/>${em||k<0.9?`<text class="lb" data-p="${em?0:2}" x="${tx}" y="${ty}"${anchor} font-size="${(em?13.5:11)*k}" font-weight="${em?700:500}" fill="#fff" stroke-width="${3*k}">${esc(o.name)}</text>`:`<title>${esc(o.name)} (${o.raid?"raid":"dungeon"} · ${o.lv})</title>`}</g>`;continue}
+      const tx=left?o.x-sz*.34-3*k:o.x+sz*.34+3*k,ty=o.y+4*k+row*19.5*k,anchor=left?' text-anchor="end"':"";
+      // the level range sits under the icon, as on the game's map (it gives way to flight point names when crowded); where entrances share a spot, each name beside it
+      // carries its own range, and with the names hidden one range for all of them sits under the icon
+      const named=em||k<0.9,lvTag=mates.find(m=>vis(m))!=o.id||mates.length>1&&named?"":`<text class="lb lvl" data-p="${em?0:1.5}" x="${o.x}" y="${o.y+sz*.5+8.5*k}" text-anchor="middle" font-size="${(em?11.5:10)*k}" font-weight="700" fill="${LV_FILL}" stroke-width="${2.8*k}">${INSTLV[o.x+","+o.y]}</text>`;
+      s+=`<g class="n" data-n="${o.id}" style="cursor:pointer">${em?`<circle cx="${o.x}" cy="${o.y}" r="${sz*.36}" fill="none" stroke="var(--route)" stroke-width="${2.4*k}"/>`:""}<image href="${ic}" x="${o.x-sz/2}" y="${o.y-sz/2}" width="${sz}" height="${sz}"/><circle cx="${o.x}" cy="${o.y}" r="${12*k}" fill="transparent"/>${lvTag}${em||k<0.9?`<text class="lb" data-p="${em?0:2}"${mates.length>1?` data-own="${o.x},${o.y}"`:""} x="${tx}" y="${ty}"${anchor} font-size="${(em?13.5:11)*k}" font-weight="${em?700:500}" fill="#fff" stroke-width="${3*k}">${esc(o.name)}${mates.length>1?` <tspan fill="${LV_FILL}" font-weight="700" font-size="${(em?12:10)*k}">${o.lv}</tspan>`:""}</text>`:`<title>${esc(o.name)} (${o.raid?"raid":"dungeon"} · ${o.lv})</title>`}</g>`;continue}
     const r=(em?6.5:5)*k;
     const fill=`var(--${facOf(o)})`;
     const shape=o.dock?`<circle cx="${o.x}" cy="${o.y}" r="${(em?9:6)*k}" fill="transparent" stroke="${em?"var(--route)":"none"}" stroke-width="${2.4*k}"/>`:o.fp?`<circle cx="${o.x}" cy="${o.y}" r="${r}" fill="${fill}" stroke="${em?"var(--route)":facOf(o)=="B"?"var(--Bline)":"#fff"}" stroke-width="${(em?2.6:facOf(o)=="B"?1.8:1.4)*k}"/>`:`<rect x="${o.x-r}" y="${o.y-r}" width="${2*r}" height="${2*r}" rx="${(o.town?r:1.5*k)}" fill="#f3ead7" stroke="${em?"var(--route)":"#1b1208"}" stroke-width="${1.6*k}"/>`;
