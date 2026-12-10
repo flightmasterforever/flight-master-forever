@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="63ca6eca0d9d";
+const BUILD="24a28f9c874e";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -484,6 +484,13 @@ ol.steps li:not(:last-child)::before,ol.steps .hops::before{background:#b8862a}
 .ctl button,.legend{background:var(--slate);color:#f0d488;border:1px solid #0d1013;box-shadow:inset 0 0 0 1px #c9a24a,inset 0 0 0 2px rgba(0,0,0,.5),0 4px 12px rgba(0,0,0,.45)}
 .legend{color:#efe3c2}
 .tip,.pop{background:#ecdcb3;border:2px solid #2b3238;box-shadow:inset 0 0 0 1px rgba(201,162,74,.7),0 6px 20px rgba(0,0,0,.4)}
+/* steps stand out from the parchment: lighter card, slate hexagons with a gold rim and gold numbers, slate rail, dark ring on each chip */
+.rcard[aria-current=true]{background:#fbf5e3}
+ol.steps li .sic{box-shadow:0 0 0 1.5px rgba(35,22,6,.8),0 1px 2px #0006}
+ol.steps .num{isolation:isolate;background:linear-gradient(160deg,#fff0b0,#d9a838 50%,#8a5c10);color:#ffd866}
+ol.steps .num::before{content:"";position:absolute;inset:2px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(180deg,#46505b,#262d34);z-index:-1}
+ol.steps li:not(:last-child)::before,ol.steps .hops::before{background:#39424b;opacity:1}
+ol.steps .hops li::before{border-color:#39424b}
 </style>
 </head>
 <body>
