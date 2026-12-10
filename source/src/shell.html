@@ -448,8 +448,8 @@ ol.steps .t .nofp{margin-left:0}
 /* the header keeps the faction banner; the title is in beveled gold */
 .head{border-radius:9px 9px 0 0;padding-top:14px;padding-bottom:12px;border-bottom:3px solid #d9b25a;box-shadow:inset 0 -1px 0 rgba(0,0,0,.35),0 2px 0 #3a2a10}
 .head h1{font-size:clamp(15px,calc((100cqi - 140px)/11.5),22px)}
-/* desktop: the panel is too narrow for one line beside the crests and close button, so the title stacks in two lines */
-@media(min-width:701px){.head h1{font-size:20px;line-height:1.05}}
+/* desktop: a slightly wider panel so the serif title fits on one line beside the crests and close button */
+@media(min-width:701px){.card{width:400px}.head h1{font-size:clamp(14px,calc((100cqi - 182px)/10.8),18px)}.head h1 span{white-space:nowrap}}
 .head h1 span{font-family:var(--gt-face);font-weight:700;color:transparent;background:linear-gradient(180deg,#fff6cf 0%,#ffd866 42%,#d9951f 58%,#f7c84a 100%);-webkit-background-clip:text;background-clip:text;
  filter:drop-shadow(0 1px 0 #2a1a03) drop-shadow(0 0 1px #000) drop-shadow(0 2px 2px rgba(0,0,0,.55));text-shadow:none;letter-spacing:0}
 .field input{background:#fbf3dc;border:1px solid #9b7a44;color:#2a1c0c;box-shadow:inset 0 1px 2px rgba(80,50,10,.18)}
