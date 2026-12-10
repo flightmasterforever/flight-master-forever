@@ -122,7 +122,7 @@ h1{font-family:var(--sys);font-weight:800;letter-spacing:-.01em;font-size:18px;l
 /* the hearthstone (the game's icon art, cut out of its frame) with a soft blue glow: in the Hearthstone heading and on route steps that use it */
 img.hsi{width:20px;height:20px;display:inline-block;vertical-align:middle;filter:drop-shadow(0 0 1px rgba(0,0,0,.5)) drop-shadow(0 0 3px rgba(110,200,255,.95))}
 .sub.hsub{display:flex;align-items:center;gap:7px}.sub.hsub img.hsi{width:18px;height:18px}
-ol.steps li .sic img.hsi{width:16px;height:16px;vertical-align:-3px;margin:0 5px 0 0}
+ol.steps li .sic img.hsi{width:24px;height:24px;margin:0;vertical-align:0;border-radius:5px}
 /* Google Maps-style scrollbars on the panel and the dropdowns: thin and light, with no arrow buttons, darker under
    the pointer (Chrome, Edge and Safari use the ::-webkit-scrollbar rules, Firefox the standard ones) */
 @media (min-width:701px){/* (phones keep their own overlay scrollbars) */
@@ -237,7 +237,11 @@ ol.steps{list-style:none;margin:10px 0 2px;padding:0}
 ol.steps li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;padding:6px 0;position:relative}
 /* each step has its number on the timeline and its way of travel beside the text */
 ol.steps .num{width:24px;height:24px;border-radius:50%;background:var(--gold);color:light-dark(#fff,#1b1208);font-weight:800;font-size:13px;display:grid;place-items:center;position:relative;z-index:1;box-shadow:0 0 0 2px var(--panel)}
-ol.steps li .sic svg{width:16px;height:16px;vertical-align:-3px;margin:0 5px 0 0}
+/* each step's way of travel in a colored chip: gold flight, blue boat, brown zeppelin, gray tram, red run (like the
+   red run lines on the map), purple teleport, teal hearthstone */
+ol.steps li .sic{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;margin:0 9px 0 0;vertical-align:-8px;background:var(--chip);box-shadow:0 1px 2px #0006}
+ol.steps li .sic svg{width:19px;height:19px;margin:0;vertical-align:0;color:#fff;stroke:currentColor;stroke-width:.7;stroke-linejoin:round}
+.k-fly{--chip:#c8922a}.k-boat{--chip:#2d7fd3}.k-zeppelin{--chip:#9a6431}.k-tram{--chip:#5d6b7a}.k-walk{--chip:#e5483d}.k-tele{--chip:#8a5cf6}.k-hearth{--chip:#3a8f8a}
 ol.steps li svg{width:20px;height:20px;color:var(--gold);margin-top:1px}
 ol.steps li svg{position:relative;z-index:1}
 /* every line leaves a 4px gap above and below the icons it joins */

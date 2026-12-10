@@ -172,14 +172,17 @@ const fly=id=>vis(id)&&(!N[id].druid||ch.druid);
 const tUse=t=>t[2].includes(fac);
 
 // ---- icons ----
+// each icon's viewBox is shifted so the drawing sits dead center (measured with getBBox), so it centers in the step chips
 const IC={
- fly:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 13c3-1 6-1 9 0l-3-6 3 1 5 6c2 0 4 .5 6 1.5-2 1-4 1.5-6 1.5l-5 4-3 1 2-5c-3 .5-6 .2-8-1z"/></svg>',
- Boat:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 2h2v3l5 2-5 2v4h7l-3 5H7l-4-5h8V2zM2 20c2 1.3 4 1.3 6 0 2 1.3 4 1.3 6 0 2 1.3 4 1.3 6 0v2c-2 1.3-4 1.3-6 0-2 1.3-4 1.3-6 0-2 1.3-4 1.3-6 0z"/></svg>',
- Zeppelin:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="9" rx="10" ry="5"/><path d="M8 15h8l-1 3H9z"/></svg>',
+ fly:'<svg viewBox="-0.15 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.5 12c0-.8-.7-1.5-1.5-1.5h-5.2L10 3H8l2.6 7.5H5.4L3.8 8.5H2.2l1 3.5-1 3.5h1.6l1.6-2h5.2L8 21h2l4.8-7.5H20c.8 0 1.5-.7 1.5-1.5z"/></svg>',
+ Boat:'<svg viewBox="-1 0.49 24 24" fill="currentColor" aria-hidden="true"><path d="M11 2h2v3l5 2-5 2v4h7l-3 5H7l-4-5h8V2zM2 20c2 1.3 4 1.3 6 0 2 1.3 4 1.3 6 0 2 1.3 4 1.3 6 0v2c-2 1.3-4 1.3-6 0-2 1.3-4 1.3-6 0-2 1.3-4 1.3-6 0z"/></svg>',
+ Zeppelin:'<svg viewBox="0 -1 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="9" rx="10" ry="5"/><path d="M8 15h8l-1 3H9z"/></svg>',
  Tram:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12a2 2 0 012 2v10a3 3 0 01-3 3l2 3h-2.5l-2-3h-5l-2 3H5l2-3a3 3 0 01-3-3V5a2 2 0 012-2zm0 3v5h12V6zm2 8a1 1 0 100 2 1 1 0 000-2zm8 0a1 1 0 100 2 1 1 0 000-2z"/></svg>',
- walk:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M10 8l3-1 3 3 3 1-.5 2-4-1-1.5-1.5-1 4 3 3v5h-2v-4l-3-2.5-1.5 6.5H6l2.3-10.5L7 11v3H5V10z"/></svg>',
- tele:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9zM5 15l.7 1.6L7.3 17l-1.6.7L5 19.3l-.7-1.6L2.7 17l1.6-.4z"/></svg>',
+ walk:'<svg viewBox="0 0.25 24 24" fill="currentColor" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="M10 8l3-1 3 3 3 1-.5 2-4-1-1.5-1.5-1 4 3 3v5h-2v-4l-3-2.5-1.5 6.5H6l2.3-10.5L7 11v3H5V10z"/></svg>',
+ tele:'<svg viewBox="0.35 -1 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9zM5 15l.7 1.6L7.3 17l-1.6.7L5 19.3l-.7-1.6L2.7 17l1.6-.4z"/></svg>',
  hearth:'<img class="hsi" src="icons/hearthstone.png" alt="" width="20" height="20">'};/* the game's own hearthstone icon (INV_Misc_Rune_01) */
+// a leg's kind for its colored chip in the steps: fly, boat, zeppelin, tram, walk (runs and portals), tele, hearth
+const kindOf=l=>l.kind=="ride"?(IC[l.label]?l.label:"Boat").toLowerCase():l.kind=="tele"?(l.label=="Hearthstone"?"hearth":"tele"):l.kind;
 const icon=l=>l.kind=="fly"?IC.fly:l.kind=="ride"?IC[l.label]||IC.Boat:l.kind=="walk"?IC.walk:l.label=="Hearthstone"?IC.hearth:IC.tele;
 
 // ---- map drawing ----
@@ -667,7 +670,7 @@ function renderRoutes(){const box=$("routes");
     const n=st.length,more=v=>v.length?`<span class="vsum"> · via ${v.slice(0,2).map(nm).join(", ")}${v.length>2?` +${v.length-2} more`:""}</span>`:"";
     const badge=k=>k==n-1?`<span class="pin" aria-hidden="true"><b>${k+1}</b></span>`:`<span class="num">${k+1}</span>`;
     const show=i==ri&&!(one&&!(st[0].via||[]).length&&!(st[0].kind=="fly"&&no(st[0].b))&&!COOL.includes(st[0].label));
-    const body=show?st.map((s,k)=>`<li>${badge(k)}<div><span class="sic">${icon(s)}</span>${
+    const body=show?st.map((s,k)=>`<li>${badge(k)}<div><span class="sic k-${kindOf(s)}">${icon(s)}</span>${
       s.kind=="fly"?`Fly to ${nz(s.b)}${no(s.b)}${s.via.length?`<ul class="hops" aria-label="Flies through">${s.via.map(v=>`<li>${nm(v)}${no(v)}</li>`).join("")}</ul>`:""}<div class="t">${fmtT(s.t)}${s.rebook?" · new flight":""}${more(s.via)}</div>`:
       s.kind=="ride"?`${s.label} to ${nz(s.b)}<div class="t">5 min${s.route==LOOP?" · one-way loop":""}</div>`:
       s.kind=="tele"?(s.label==TRANSPONDER?`Teleporter to ${nz(s.b)}<div class="t">&lt;1 min</div>`:`${esc(s.label)}${s.label=="Hearthstone"?` to ${nz(s.b)}`:""}<div class="t">10 sec cast${COOL.includes(s.label)?` · <button class="nofp" data-cd="${esc(s.label)}" aria-label="${esc(s.label)} is on cooldown">On cooldown?</button>`:""}</div>`):
