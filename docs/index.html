@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="518b5cbbf095";
+const BUILD="8403b938836e";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -497,6 +497,16 @@ ol.steps .hops li::before{border-color:#39424b}
 .rcard:not([aria-current=true])::after{content:"";position:absolute;right:13px;top:50%;width:8px;height:8px;margin-top:-5px;border-right:2.5px solid #8a5f12;border-top:2.5px solid #8a5f12;transform:rotate(45deg)}
 @media(hover:hover){.rcard:not([aria-current=true]):hover{border-color:#8a5f12;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 4px 10px rgba(80,50,10,.28);transform:translateY(-1px)}}
 .rcard:not([aria-current=true]):active{transform:translateY(1px);box-shadow:0 1px 2px rgba(80,50,10,.2)}
+/* one type system: headings and labels in the gold-age serif, body text in the system sans */
+.sub,.charh,.sugg li.gh{font-family:var(--gt-face);color:#7a5a1c;letter-spacing:.08em}
+.sub{font-size:12.5px}
+.charp .seg button{font-family:var(--gt-face)}
+.charp .seg button[aria-pressed=true]{background:var(--slate);color:#f4cf68;box-shadow:inset 0 0 0 1px #c9a24a}
+.rcard[aria-current=true] .rname{font-family:var(--gt-face);font-size:16.5px;letter-spacing:.01em}
+.tip h4,.pop h4{font-family:var(--gt-face);letter-spacing:.01em;color:#ffe08a}
+.sheet h2,.sheet h3{font-family:var(--gt-face);color:#5a3e0c}
+.sheet h2{font-weight:700}
+.sheet th{font-family:var(--gt-face);color:#5a3e0c;letter-spacing:.02em}
 </style>
 </head>
 <body>
