@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="7258a4c60b53";
+const BUILD="90c11595bd7d";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -590,6 +590,7 @@ const INST=[[-201,"Shadowfang Keep","Silverpine Forest",0,20,30,2087.2,681.1],[-
  [-227,"City of Dalaran","Alterac Mountains",0,28,35,2156.2,639.1,1],[-228,"The Drowned City","Stranglethorn Vale",0,35,42,2135,1496.3,1],[-229,"Blackmaw Hold","Azshara",0,55,60,934.9,710.4,1],
  [-230,"Alcaz Prison","Dustwallow Marsh",0,48,55,914.4,1162.3,1],[-231,"Excavation Site: Wetlands","Wetlands",0,26,33,2352.1,914.2,1],[-232,"Ruins of Lordaeron","Tirisfal Glades",0,15,22,2181,544.1,1],
  [-233,"Shaper's Terrace","Un'Goro Crater",0,58,60,667.8,1402.8,1],[-234,"Krol'dok Stronghold","Riverglades",0,40,47,2442.5,1181.6,1],[-235,"The Hall of Thanes","Ironforge",0,13,20,2255.7,989.8,1],
+ [-236,"Hyjal Summit","Mount Hyjal",1,60,60,855.1,621.5,1],[-237,"The Barrow Deeps","Mount Hyjal",1,60,60,806.5,667.7,1],[-238,"The Barrow Deeps","Winterspring",1,60,60,842.3,571.1,1],
  [-215,"Molten Core","Blackrock Mountain",1,60,60,2275.9,1171.5],[-216,"Blackwing Lair","Blackrock Mountain",1,60,60,2275.9,1171.5],[-218,"Onyxia's Lair","Dustwallow Marsh",1,60,60,835.7,1311.5],
  [-220,"Zul'Gurub","Stranglethorn Vale",1,60,60,2275.3,1467],[-225,"Ruins of Ahn'Qiraj","Silithus",1,60,60,482.1,1536.6],[-226,"Temple of Ahn'Qiraj","Silithus",1,60,60,482.1,1536.6]];
 for(const [id,name,zone,raid,a,b,x,y,nw] of INST)N[id]={id,name,zone,f:new Set(["A","H"]),x,y,isNew:nw?1:0,druid:0,fp:false,dock:false,town:false,inst:true,raid:!!raid,lv:a==b?`${a}`:`${a}–${b}`};
@@ -1263,7 +1264,8 @@ const ALIAS={
   [-217]:["BRD","Blackrock Depths","Emperor"],[-219]:["Scholo","Sholo","Scholomance"],[-221]:["Strat","Strath","Baron","Live Strat","UD Strat"],
   [-222]:["Mara","Princess"],[-223]:["RFC"],[-224]:["DM","DME","DMW","DMN","DM East","DM West","DM North","Tribute"],
   [-215]:["MC","Rag","Ragnaros"],[-216]:["BWL","Nef","Nefarian"],[-218]:["Ony","Onyxia"],[-220]:["ZG","Hakkar"],
-  [-225]:["AQ20","AQ 20","RAQ","Ruins of AQ"],[-226]:["AQ40","AQ 40","TAQ","Temple of AQ","C'Thun"]};
+  [-225]:["AQ20","AQ 20","RAQ","Ruins of AQ"],[-226]:["AQ40","AQ 40","TAQ","Temple of AQ","C'Thun"],
+  [-236]:["Hyjal","Mount Hyjal raid"],[-237]:["Barrow Deeps","Barrow","Barrows"],[-238]:["Barrow Deeps","Barrow","Barrows"]};
 const norm=s=>s.toLowerCase().replace(/[’‘'`]/g,"").replace(/[^a-z0-9]+/g," ").trim(),tight=s=>s.replace(/ /g,"");
 const ALIASN={};for(const id in ALIAS)ALIASN[id]=ALIAS[id].map(a=>[a,tight(norm(a))]);
 let akaOf=new Map(); // node id -> the nickname that matched in the last search (shown in the list)
@@ -1391,7 +1393,9 @@ function renderStatic(){
   $("legend").innerHTML=`<span><i style="background:var(--${fac})"></i>${fac=="A"?"Alliance":"Horde"}</span><span><i class="fB"></i>Both factions</span><span><img class="lic" src="icons/dungeon.png" alt="">Dungeon</span><span><img class="lic" src="icons/raid.png" alt="">Raid</span><span><svg class="lnew" width="30" height="12" viewBox="0 0 30 12" aria-hidden="true"><line x1="1" y1="6" x2="21" y2="6" stroke="var(--new)" stroke-width="2.4" stroke-linecap="round"/><circle cx="23" cy="6" r="4.2" fill="#3a2a12" stroke="var(--new)" stroke-width="2"/></svg>New in Forever</span><span><img class="lic" src="icons/boat-m.png" alt="">Boat</span><span><img class="lic" src="icons/zeppelin-m.png" alt="">Zeppelin</span>`;
   const rows=[],seen=new Set();for(const t of [...G.trans,["Tram","Deeprun Tram","A"]]){if(seen.has(t[1]))continue;seen.add(t[1]);rows.push(t)}
   $("ttable").innerHTML=rows.map(t=>`<tr><td>${t[0]}${NEWR.has(t[1])?` <span class="badge" style="background:var(--new);color:#1b1b1b">New</span>`:""}</td><td>${esc(tName(t[1]))}${t[1]==LOOP?" (one-way loop: Menethil → Southshore → Auberdine → Menethil)":""}${t[0]=="Skyship"?" (Zephras Isle floats in Skywall; it's drawn north of the Maelstrom)":""}</td><td>${t[2]=="AH"?"Both":t[2]=="A"?"Alliance":"Horde"}</td></tr>`).join("")}
-const linkFor=()=>{const p=new URLSearchParams({f:fac});const sl=id=>slug(N[id].name).replace(/^-|-$/g,"");if(from!=null)p.set("from",sl(from));if(to!=null)p.set("to",sl(to));vias.forEach(v=>{if(v!=null)p.append("via",sl(v))});avoid.forEach(v=>p.append("avoid",sl(v)));cool.forEach(l=>p.append("cd",slug(l).replace(/^-|-$/g,"")));return p.toString()};
+// a link names a place by its name; a dungeon or raid with more than one entrance (The Barrow Deeps) adds its zone
+const lname=id=>{const o=N[id],b=slug(o.name).replace(/^-|-$/g,"");return o.inst&&Object.values(N).some(m=>m.inst&&m.id!=id&&m.name==o.name)?b+"-"+slug(o.zone).replace(/^-|-$/g,""):b};
+const linkFor=()=>{const p=new URLSearchParams({f:fac});const sl=lname;if(from!=null)p.set("from",sl(from));if(to!=null)p.set("to",sl(to));vias.forEach(v=>{if(v!=null)p.append("via",sl(v))});avoid.forEach(v=>p.append("avoid",sl(v)));cool.forEach(l=>p.append("cd",slug(l).replace(/^-|-$/g,"")));return p.toString()};
 const syncLink=()=>{const has=from!=null||to!=null;$("shareRow").hidden=!(from!=null&&to!=null);
   try{history.replaceState(null,"",has?"?"+linkFor():location.pathname)}catch(e){}};
 // bigger screens open on one search box; it becomes the directions panel once a start or destination is chosen
@@ -1492,7 +1496,7 @@ $("zin").onclick=()=>zoomAt(1/1.4,...center());$("zout").onclick=()=>zoomAt(1.4,
 const ro=new ResizeObserver(()=>draw());ro.observe(svg);
 // shareable links: ?f=A&from=stormwind&to=ratchet opens that route. Names are matched within the faction
 const fromLink=(()=>{try{const q=new URLSearchParams(location.search);const f=q.get("f");if(f!="A"&&f!="H")return false;
-  const find=v=>{if(!v)return null;const c=Object.values(N).filter(o=>slug(o.name).replace(/^-|-$/g,"")==v&&o.f.has(f));return c.length?c[0].id:null};
+  const find=v=>{if(!v)return null;const c=Object.values(N).filter(o=>o.f.has(f)&&(lname(o.id)==v||slug(o.name).replace(/^-|-$/g,"")==v));return c.length?(c.find(o=>lname(o.id)==v)||c[0]).id:null};
   const a=find(q.get("from")),b=find(q.get("to"));if(a==null&&b==null)return false;fac=f;from=a;to=b;vias=q.getAll("via").map(find).filter(v=>v!=null).slice(0,3);
   avoid=new Set(q.getAll("avoid").map(find).filter(v=>v!=null&&N[v].fp));cool=new Set(q.getAll("cd").map(v=>COOL.find(l=>slug(l).replace(/^-|-$/g,"")==v)).filter(Boolean));avoidKey=fac+tripKey();return true}catch(e){return false}})();
 $("cpTog").onclick=()=>{const t=$("cpTog");t.setAttribute("aria-expanded",t.getAttribute("aria-expanded")!="true")};
