@@ -438,6 +438,49 @@ ol.steps .t .nofp{margin-left:0}
 .avoid .chip svg{color:var(--mute)}
 .avoid .chip:focus-visible{border-color:var(--gold)}@media (hover:hover){.avoid .chip:hover{border-color:var(--gold)}.avoid .chip:hover svg{color:var(--gold)}}
 @media (hover:none){.nofp{padding:6px 0;margin-top:-4px;margin-bottom:-4px}.avoid .chip{padding:6px 10px 6px 12px}}
+/* the map look: black glass panels with thin gold hairlines over the dark painted map, in both light and dark mode */
+:root{color-scheme:dark!important}
+:root,:root[data-fac=A],:root[data-fac=H]{--panel:rgba(11,11,11,.93);--ink:#ece6da;--mute:#9b958a;--rule:rgba(214,168,96,.2);--field:rgba(255,240,210,.045);
+  --gold:#d6a860;--banner:transparent;--trim:rgba(214,168,96,.5);--tint:rgba(214,168,96,.075);--tintB:rgba(214,168,96,.32)}
+:root[data-fac=A]{--acc:#93b6ee}:root[data-fac=H]{--acc:#ee8e78}
+body{background:radial-gradient(ellipse at 50% 45%,#0b3340,#061820)}
+.card{background:var(--panel);border:1px solid rgba(214,168,96,.5);border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.8),0 18px 44px rgba(0,0,0,.55);backdrop-filter:blur(10px)}
+.head{background:transparent;border-bottom:0;box-shadow:none;border-radius:8px 8px 0 0;position:relative;padding:12px 12px 14px 14px;margin-bottom:2px}
+.card>.head{position:sticky;background:rgba(11,11,11,.97)}
+.head::after{content:"";position:absolute;left:18px;right:18px;bottom:0;height:9px;background:
+  linear-gradient(90deg,transparent,rgba(214,168,96,.85) 12%,rgba(214,168,96,.85) 88%,transparent) center/100% 1px no-repeat}
+.head::before{content:"";position:absolute;left:50%;bottom:0;width:7px;height:7px;margin:0 0 1px -3.5px;transform:rotate(45deg);background:#d6a860;z-index:1}
+.head h1 span{color:#d6a860;text-shadow:0 1px 0 #000}
+.head h1 .logo{filter:drop-shadow(0 1px 2px #000)}
+.crests button[aria-pressed=true]::after{background:#d6a860;box-shadow:0 0 6px rgba(214,168,96,.7)}
+.stops .stop .field::before,.sub,.charh,.cptog b,.sugg li.gh{color:#c89b55}
+.field input{background:rgba(0,0,0,.45);border:1px solid rgba(214,168,96,.28);color:#f1ebe0;border-radius:6px}
+.field input:focus{border-color:#d6a860;box-shadow:inset 0 0 0 1px #d6a860}
+.field[data-f] input{box-shadow:inset 3px 0 0 var(--fc)}
+.gut .o,ol.steps .ring{border-color:#e8e0d0}
+.chip,.charbar .chartog{background:rgba(255,240,210,.035);border-color:rgba(214,168,96,.25);border-radius:6px}
+.charp{background:rgba(255,240,210,.035);border-radius:6px}
+.routes,.card>.scroll{border-color:rgba(214,168,96,.2)}
+.rcard[aria-current=true]{background:linear-gradient(90deg,rgba(214,168,96,.10),rgba(214,168,96,.03));border:1px solid rgba(214,168,96,.38);border-radius:6px;box-shadow:inset 2px 0 0 #d6a860}
+.rcard[aria-current=true] .rmode{color:#d6a860}
+.rnum b{color:#e9c27a}
+.badge.fast{color:#1a1206;background:#d6a860}
+ol.steps .num{background:#0b0b0b;color:#d6a860;box-shadow:0 0 0 1.5px #d6a860}
+ol.steps li:not(:last-child)::before,ol.steps .hops::before{background:linear-gradient(#d6a860,rgba(214,168,96,.35));width:2px;margin-left:-1px}
+ol.steps li .sic{border-radius:5px;box-shadow:0 0 0 1px rgba(214,168,96,.45),0 1px 2px #000}
+ol.steps .pin::before{box-shadow:0 0 0 2px #0b0b0b}
+.ctl button,.legend{background:rgba(11,11,11,.9);border:1px solid rgba(214,168,96,.45);color:#e9dfcc;border-radius:6px}
+.tip,.pop,.sugg,.sheet{background:rgba(11,11,11,.96);border:1px solid rgba(214,168,96,.45);border-radius:6px}
+.tip h4,.pop h4{background:transparent;color:#d6a860;border-bottom:1px solid rgba(214,168,96,.45)}
+.btn.pri{background:#d6a860;border-color:#d6a860}
+.fan,.foot{color:#7f7a71}
+/* place names inside zones */
+.tvl text{font-style:italic}
+@media(max-width:700px){.card{border-radius:12px 12px 0 0;border-bottom:0}.head{border-radius:12px 12px 0 0}}
+/* the Maelstrom turns: two layers at different speeds */
+@keyframes tvspin{to{transform:rotate(-360deg)}}
+#art img[src$="mael1.webp"]{animation:tvspin 90s linear infinite}
+#art img[src$="mael2.webp"]{animation:tvspin 36s linear infinite}
 </style>
 </head>
 <body>
@@ -513,10 +556,11 @@ ol.steps .t .nofp{margin-left:0}
     <h3>About the data</h3>
     <ul>
       <li>The map art, flight master positions, routes, fares and flight paths come from World of Warcraft®: Forever's game files (build 1.60.1.71037, checked against 1.60.1.71139, the newest so far), via <a href="https://wago.tools">wago.tools</a>.</li>
+      <li>The map is the game's own minimap terrain, repainted for the site: hills shaded from the game's terrain heights, coasts, lakes and rivers from its water, and piers, bridges and ships drawn from its models (build 1.60.1.71427). Place names inside the zones are the game's own areas.</li>
       <li>Flight times are estimates at about 30 yards a second along the real flight path, plus a few seconds to take off and land. Boats and zeppelins count as about 5 minutes including the wait at the dock, and the tram as about 5 minutes including the walk from each flight master. Routes are ranked by total time, but a route within half a minute of the quickest that costs at least 1 silver less counts as the fastest.</li>
       <li>A "Cheaper" route is only shown when it's worth it: it saves at least 1 silver and a fifth of the fare, adds no more than 5 minutes (or half the trip again, if that's less), and saves at least 1 silver for every extra minute. When the fastest way also costs at least 1 silver less than every other way shown (or is free, like the hearthstone), it's marked both "Fastest" and "Cheapest".</li>
       <li>Flights are booked the way the game books them, checked against routes recorded in game: if there's a direct flight to your pick, you fly it; otherwise the game takes the shortest chain of flight paths, and the stops it flies through are listed under the flight. "New flight" means land and talk to the flight master again; it's only suggested when it beats flying straight on by at least half a minute, since you pay for both flights.</li>
-      <li>Zephras Isle floats in Skywall, the elemental plane of air, so Blizzard gives it no spot on the world map. It's drawn at true scale in the open sky north of the Maelstrom, from its own explored map, with the skyships from the Valanaar Skydocks to Dalaran (Alterac Mountains) and Skywatcher Plateau (Mulgore).</li>
+      <li>Zephras Isle floats in Skywall, the elemental plane of air, so Blizzard gives it no spot on the world map. It's drawn at true scale in the open sky north of the Maelstrom, from its own minimap, with the skyships from the Valanaar Skydocks to Dalaran (Alterac Mountains) and Skywatcher Plateau (Mulgore).</li>
       <li>Fares are the base prices from the game's flight tables. Reputation discounts aren't applied: at Honored or above with a flight master's faction you pay less in game (Honored takes 10% off, so 6s 30c becomes 5s 67c).</li>
       <li>Boat and zeppelin routes, docks and sailing paths come from the game's tables as compiled by the <a href="https://github.com/openmap-world/openmap">OpenMap</a> addon (MIT license), as do the dungeon and raid entrances; the explored Zul'Gurub corner of Stranglethorn Vale uses the Classic Era client's overlay, because Forever's files don't include one yet; the open-sea stretches are routed around the land. Routes to a dungeon or raid end with a run from the nearest flight point to its entrance. The new Menethil boat runs one way: Menethil → Southshore → Auberdine → Menethil.</li>
       <li>Inn towns without a flight master (Goldshire, Kharanos, Dolanaar, Razor Hill, Bloodhoof Village, Brill) are placed from their in-game map coordinates, and the run from them to the nearest flight master is estimated.</li>

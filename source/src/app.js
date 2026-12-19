@@ -44,6 +44,13 @@ DOCKS.push(...(G.skydocks||[]));
 // one dock icon per boat or zeppelin, not per town: Auberdine has three piers (Rut'theran, Stormwind, and the
 // Menethil-Southshore loop), Menethil two (Theramore and the loop), and each zeppelin tower one platform per
 // destination. Each is placed at that route's own pier, taken from where its path starts or ends
+// where the map shows water (one pixel a map unit, from the map's own tiles), so boat icons never sit on land
+let WATER=null;{const im=new Image();im.onload=()=>{const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const x=c.getContext("2d");x.drawImage(im,0,0);
+  const d=x.getImageData(0,0,im.width,im.height).data,w=new Uint8Array(im.width*im.height);for(let i=0;i<w.length;i++)w[i]=d[i*4]>127?1:0;WATER={w,W:im.width,H:im.height};if(typeof draw=="function")draw()};
+  im.src="data:image/png;base64,"+G.water}
+const wetAt=(x,y)=>{if(!WATER)return 1;const i=Math.floor(x),j=Math.floor(y);return i<0||j<0||i>=WATER.W||j>=WATER.H?1:WATER.w[j*WATER.W+i]};
+// the share of a circle of radius r round x, y that is water
+const wet=(x,y,r)=>{let n=wetAt(x,y);for(let a=0;a<12;a++){const an=a*Math.PI/6;n+=wetAt(x+Math.cos(an)*r,y+Math.sin(an)*r)+wetAt(x+Math.cos(an)*r*.5,y+Math.sin(an)*r*.5)}return n/25};
 const PIERS=[];
 for(const [kd,x,y,rs] of DOCKS){const groups=new Map();
   for(const t of G.trans){if(!rs.includes(t[1])||!t[5]||!t[5].length)continue;const ends=[[t[5][0],t[3]],[t[5][t[5].length-1],t[4]]];
@@ -370,8 +377,8 @@ const artMove=()=>{if(!artF)return;const o=viewO(vb,mapBox()),S=artF.k/o.k;
   art.style.transform=`translate3d(${(artF.x0-o.x0)/o.k-OX}px,${(artF.y0-o.y0)/o.k-OY}px,0) scale(${S})`};/* the layer's corner sits OX, OY off screen, as the svg's does */
 // layers bottom to top, by file: a picture keeps its place in the stack however many others come and go (a change of
 // stacking would repaint the whole layer)
-const ART_Z=["sh","azeroth","bake/near","bake/deep","hires3","gaps","zones","cities","minimap","caves","isle","zephras"];
-const artZ=a=>a.sh?0:ART_Z.findIndex(p=>a.src.startsWith(p));
+const ART_Z=["tv/d","tv/mael","tv/clouds","tvm","tvc","caves","isle","zephras"];
+const artZ=a=>ART_Z.findIndex(p=>a.src.startsWith(p));
 function artSync(A,moving){const o=viewO(vb,mapBox());
   if(!moving&&(!artF||Math.abs(artF.k/o.k-1)>1e-9)){artF=o;for(const [key,el] of artEls)artPlace(el,el._a)}
   const keep=new Set();for(const a of A){const key=a.sh?"sh"+a.rx:a.src+"@"+a.x+","+a.y;keep.add(key);let el=artEls.get(key);
@@ -392,7 +399,7 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
 // screen, and the next zoom in on what's on screen, would show (as OpenMap loads its next layer's files a little
 // before it hands over), so arriving there shows finished pictures. Nearest first, about WARM_KB a stop (by each
 // kind of file's usual size); none on a data-saving or slow connection
-const WARM_KB=3000,WARM_SZ={bake:1500,minimap:200,zephras:130,zones:500,cities:700,gaps:1000,hires3:110,caves:130};
+const WARM_KB=3000,WARM_SZ={tv:600,tvm:50,tvc:170,zephras:130,caves:130};
 let warmT=0;const warmed=new Set();
 function warm(){clearTimeout(warmT);warmT=setTimeout(()=>{if(live)return;if(document.readyState!="complete"){addEventListener("load",warm,{once:true});return}
     const c=navigator.connection;if(c&&(c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||"")))return;
@@ -406,29 +413,22 @@ const artKeys=A=>new Set(A.map(a=>a.sh?"sh"+a.rx:a.src+"@"+a.x+","+a.y));
 // the map's pictures for view v at k map units a screen pixel, bottom to top. They go on their own layer (#art,
 // see artSync), not in the svg: the svg is redrawn whole, the pictures only move
 function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+more*v.w,my=OY*m+more*v.h;return !(x+w<v.x-mx||x>v.x+v.w+mx||y+h<v.y-my||y>v.y+v.h+my)};
-  const hq=(window.devicePixelRatio||1)/k,hop=hq>0.42?Math.min(1,(hq-0.42)/0.17):0;
-  // a soft shadow under the parchment, so it reads as a sheet lying on the desk (stacked rings: cheap to pan)
-  for(let k=6;k>=1;k--)A.push({sh:1,x:-k*7,y:-k*7+10,w:MW+k*14,h:MH+k*14,rx:k*9});
-  A.push({src:"azeroth.webp",x:0,y:0,w:MW,h:MH,op:1});
-  // close in, the parchment is toned warmer with a land tint, paper grain and a sea texture. That look is baked into
-  // plain image tiles (source/data-tools/bake-map.js), which fade in as you zoom; drawing it live was slow on phones
-  // (right in close, a sharper set with a finer sea texture takes over)
-  if(hop>0){const deep=k<0.9?Math.min(1,(0.9-k)/0.5):0;
-    const tiles=(set,op)=>{for(let r=0;r*BT<MH;r++)for(let c=0;c*BT<MW;c++)if(inV(c*BT,r*BT,BT,BT))A.push({src:`bake/${set}_${r}_${c}.webp`,x:c*BT,y:r*BT,w:BT+0.4,h:BT+0.4,op})};
-    if(deep<1)tiles("near",hop);if(deep>0)tiles("deep",deep*hop);
-    for(const t of G.hires3)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3]+0.4,h:t[4]+0.4,op:hop});
-    // land no zone map covers: Gilneas, from Blizzard's own map of it (source/data-tools/gilneas.py)
-    if(G.gaps)for(const t of G.gaps)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3],h:t[4],op:hop});
-    // the zone art above is ~3.5 pixels a map unit, which squeezes the small zones (their place names end up a few
-    // pixels tall). Zoomed in past that, each small zone's own full-size game map goes on top, soft-edged and
-    // color-matched (source/data-tools/zone-art.py); only the zones on screen are fetched, and only this close in
-    const zq=(window.devicePixelRatio||1)/k,zop=zq>3?Math.min(1,(zq-3)/0.8)*hop:0;
-    if(zop>0&&G.zart)for(const t of G.zart)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3],h:t[4],op:zop})}
-  if(k<0.42)for(const c of G.cities)if(inV(c[1],c[2],c[3],c[4]))A.push({src:`cities/${slug(c[0])}.webp`,x:c[1],y:c[2],w:c[3],h:c[4],op:Math.min(1,(0.42-k)/0.14)});
-  // minimap level: once the map art above runs out of detail (about 9 screen pixels a map unit), the game's own
-  // minimap terrain fades in on top (14 pixels a map unit: source/data-tools/minimap.py); only tiles on screen load
+  // the map: the game's minimap terrain for the whole world, repainted (relief shading from the game's terrain heights,
+  // real coasts, lakes and rivers from its water, a dark sea with lit shallows) into 1024-pixel tiles at 3 pixels a
+  // map unit, lossless (source/data-tools/newmap/)
+  {const U=1024/3;for(let r=0;r*U<MH;r++)for(let c=0;c*U<MW;c++){const w=Math.min(U,MW-c*U),h=Math.min(U,MH-r*U);
+    if(inV(c*U,r*U,w,h))A.push({src:`tv/d_${r}_${c}.webp`,x:c*U,y:r*U,w:w+0.4,h:h+0.4,op:1})}}
+  // the Maelstrom turns (two layers spinning at different speeds, by CSS) and, zoomed out, clouds drift over the sea
+  {const MX=1491,MY=1020;if(inV(MX-260,MY-260,520,520)){A.push({src:"tv/mael1.webp",x:MX-260,y:MY-260,w:520,h:520,op:1});
+    A.push({src:"tv/mael2.webp",x:MX-130,y:MY-130,w:260,h:260,op:.9})}}
+  {const cop=Math.max(0,Math.min(.32,(k-0.9)/2.5));if(cop>0.02)A.push({src:"tv/clouds.webp",x:-60,y:-40,w:MW+120,h:MH+80,op:cop})}
+  // closer in, one tile per game map tile: a 256-pixel one, then the game's own 512-pixel minimap tile toned to the
+  // repainted map, with the game's shorelines, piers, bridges and ships drawn in (lossless); only tiles on screen load
   const mq=(window.devicePixelRatio||1)/k,mop=mq>9?Math.min(1,(mq-9)/3):0;
-  if(mop>0&&G.mini)for(const t of G.mini)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3]+0.2,h:t[4]+0.2,op:mop});
+  {const vop=mq>3.2?Math.min(1,(mq-3.2)/1.2):0,cop=mq>7.5?Math.min(1,(mq-7.5)/2):0;
+    if(vop>0)for(const t of G.tvt)if(inV(t[3],t[4],t[5],t[6])){const n=t[0]+"_"+t[1]+"_"+t[2]+".webp";
+      if(cop<1)A.push({src:"tvm/"+n,x:t[3],y:t[4],w:t[5]+0.2,h:t[6]+0.2,op:vop});
+      if(cop>0)A.push({src:"tvc/"+n,x:t[3],y:t[4],w:t[5]+0.2,h:t[6]+0.2,op:cop})}}
   // caves, mines and tunnels as the game's minimap draws them inside (Stonewrought Pass, the Timbermaw tunnel ...),
   // over the ground above them, at the same zoom (source/data-tools/caves.py). Tunnels and small caves show with the
   // minimap; a big cave lies over a lot of ground (a town, a gorge), so it comes up only as it fills the view, the
@@ -439,22 +439,28 @@ function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+
     const op=mop*(big?Math.min(1,Math.max(0,(4-fill)/2.2)):1);
     if(op>0.01)A.push({src:t[0],x:t[1],y:t[2],w:t[3],h:t[4],op})}
   // Zephras Isle floats in Skywall (the plane of air); Blizzard gives it no place on Azeroth, so it is drawn in the open sky north of the Maelstrom, at true scale
-  // (its halo and drop shadow are baked into the picture: source/data-tools/bake-sprites.js)
+  // (from its own game minimap; its halo and drop shadow are baked into the picture: source/data-tools/newmap/islebake2.py)
   if(G.isle){const [ix,iy,iw,ih]=G.isle;A.push({src:"isle-baked.webp",x:ix-.3*iw,y:iy-.3*ih,w:1.6*iw,h:1.7*ih,op:1})}
   // and its own minimap over it, at the same zoom as the continents' (the island has a minimap of its own, Map 2991)
   if(mop>0&&G.isleMini)for(const t of G.isleMini)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3]+0.2,h:t[4]+0.2,op:mop});
   return A}
+let TVLN=null;
 function draw(){
   const pw=(svg.clientWidth-2*OX)||900,ph=(svg.clientHeight-2*OY)||600;const k=Math.max(vb.w/pw,vb.h/ph);
   const route=routes[ri];const onRoute=new Set(route?route.nodes:[]);
-  // the detailed art takes over from the small world map (1002 pixels across the whole sheet, a third of a pixel a map
-  // unit) by screen pixels, not zoom alone: on sharp screens (phones, tablets, Retina laptops) the world map would be
-  // stretched up to 4x at the opening view. On a 1x screen this is the same switch as before (fully in at k 1.7)
-  const hq=(window.devicePixelRatio||1)/k,hop=hq>0.42?Math.min(1,(hq-0.42)/0.17):0;
   artSync(artList(vb,k),false);let s="";
   if(G.isle){const [ix,iy,iw,ih]=G.isle;s+=`<text class="lb" data-p="2" x="${ix+iw/2}" y="${iy+ih+16*k}" text-anchor="middle" font-style="italic" font-size="${10.5*k}" fill="#eef3f8" stroke="#1b1208" stroke-width="${2.6*k}" opacity=".95">${k>=1.9?"Zephras Isle · ":""}Skywall, plane of air</text>`}
   if(k<1.9){s+=`<g text-anchor="middle" font-style="italic" stroke-width="${2.6*k}">`;
     for(const z of G.zones)s+=`<text class="lb" data-p="3" data-zr="${z[2]},${z[3]},${z[4]},${z[5]}" x="${z[2]+z[4]/2}" y="${z[3]+z[5]/2}" font-size="${11*k}" fill="${z[6]?"#ffd36b":"#f3ead7"}" opacity=".9">${esc(z[0])}${z[1]?` <tspan font-size="${10*k}">${z[1]}</tspan>`:""}</text>`;s+=`</g>`}
+  // place names inside the zones, from the game's own areas (each subzone's biggest patch of ground, named at the point
+  // farthest inside it: source/data-tools/newmap/labels.py), bigger places first as you zoom in. A name a flight point
+  // already shows is left out, except on Zephras Isle (marked 1), whose flight points have no markers
+  if(k<0.9){if(!TVLN)TVLN=new Set(Object.values(N).map(o=>o.name));
+    s+=`<g text-anchor="middle" class="tvl" stroke-width="${2.4*k}">`;
+    for(const l of G.tvl){if(!l[4]&&TVLN.has(l[0]))continue;if(l[1]<vb.x-20*k||l[1]>vb.x+vb.w+20*k||l[2]<vb.y-10*k||l[2]>vb.y+vb.h+10*k)continue;
+      if(l[3]<(k>0.45?70:k>0.25?24:k>0.12?8:4))continue;
+      s+=`<text class="lb" data-p="4" x="${l[1]}" y="${l[2]}" font-size="${8.5*k}" fill="#e2d9c2" opacity=".78">${esc(l[0])}</text>`}
+    s+=`</g>`}
   const dim=route?.35:1;
   s+=`<g stroke-linecap="round">`;
   for(const [a,b] of lines){if(!fly(a)||!fly(b))continue;const nw=N[a].isNew||N[b].isNew;
@@ -483,7 +489,16 @@ function draw(){
      for(let it=0;it<24;it++){let moved=false;
        for(const d of ds)for(const o of obs){const m=need+(o.inst?3*k:0),dx=d.x-o.x,dy=d.y-o.y,dd=Math.hypot(dx,dy);if(dd<m){const ux=dd>.01?dx/dd:-.7,uy=dd>.01?dy/dd:.7;d.x=o.x+ux*m;d.y=o.y+uy*m;moved=true}}
        for(let i=0;i<ds.length;i++)for(let q=i+1;q<ds.length;q++){const a=ds[i],b=ds[q],dx=b.x-a.x,dy=b.y-a.y,dd=Math.hypot(dx,dy);if(dd<gap){const ux=dd>.01?dx/dd:Math.cos(i+q),uy=dd>.01?dy/dd:Math.sin(i+q),push=(gap-dd)/2;a.x-=ux*push;a.y-=uy*push;b.x+=ux*push;b.y+=uy*push;moved=true}}
-       if(!moved)break}}
+       if(!moved)break}
+     // a boat icon pushed onto land (or a pier right at the shore) moves to the nearest open water, staying clear of
+     // town markers and other icons; skyships dock at towers on land, so they stay put
+     if(WATER)for(const d of ds){if(d.kd!="b"||/Zephras/.test(d.route))continue;const r=R*1.05;if(wet(d.x,d.y,r)>=.92)continue;
+       let best=null;
+       for(let st=.2;st<=6&&!best;st+=.2){let bd=1e9;
+         for(let a=0;a<32;a++){const an=a*Math.PI/16,x=d.x+Math.cos(an)*st*R,y=d.y+Math.sin(an)*st*R;
+           if(wet(x,y,r)<.92||obs.some(o=>Math.hypot(x-o.x,y-o.y)<need*.85)||ds.some(e=>e!==d&&Math.hypot(x-e.x,y-e.y)<gap*.8))continue;
+           const dd=Math.hypot(x-d.x0,y-d.y0);if(dd<bd){bd=dd;best=[x,y]}}}
+       if(best){d.x=best[0];d.y=best[1]}}}
     PIER_SHOWN=ds;PIER_BOXES=ds.map(d=>({x:d.x-R*.8,y:d.y-R*.8,w:R*1.6,h:R*1.6}));
     for(const [di,d] of ds.entries()){const on=legs.some(l=>l.route==d.route&&(!d.pairs||d.pairs.some(([a,b])=>(l.a==a&&l.b==b)||(l.a==b&&l.b==a))||d.route==LOOP&&(l.a==d.town||l.b==d.town)));
       s+=`<g data-d="${di}" style="pointer-events:auto;cursor:help"><image href="icons/${d.kd=="b"?"boat":"zeppelin"}-glow.png" x="${d.x-ic*.9}" y="${d.y-ic*.9}" width="${ic*1.8}" height="${ic*1.8}" opacity="${route&&!on?.85:1}"/></g>`}
