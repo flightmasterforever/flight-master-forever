@@ -419,8 +419,8 @@ function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+
   {const U=1024/3;for(let r=0;r*U<MH;r++)for(let c=0;c*U<MW;c++){const w=Math.min(U,MW-c*U),h=Math.min(U,MH-r*U);
     if(inV(c*U,r*U,w,h))A.push({src:`tv/d_${r}_${c}.webp`,x:c*U,y:r*U,w:w+0.4,h:h+0.4,op:1})}}
   // the Maelstrom turns (two layers spinning at different speeds, by CSS) and, zoomed out, clouds drift over the sea
-  {const MX=1491,MY=1020;if(inV(MX-260,MY-260,520,520)){A.push({src:"tv/mael1.webp",x:MX-260,y:MY-260,w:520,h:520,op:1});
-    A.push({src:"tv/mael2.webp",x:MX-130,y:MY-130,w:260,h:260,op:.9})}}
+  {const MX=1491,MY=1020;if(inV(MX-260,MY-260,520,520)){A.push({src:"tv/maelstrom1.webp",x:MX-260,y:MY-260,w:520,h:520,op:1});
+    A.push({src:"tv/maelstrom2.webp",x:MX-130,y:MY-130,w:260,h:260,op:.9})}}
   {const cop=Math.max(0,Math.min(.32,(k-0.9)/2.5));if(cop>0.02)A.push({src:"tv/clouds.webp",x:-60,y:-40,w:MW+120,h:MH+80,op:cop})}
   // closer in, one tile per game map tile: a 256-pixel one, then the game's own 512-pixel minimap tile toned to the
   // repainted map, with the game's shorelines, piers, bridges and ships drawn in (lossless); only tiles on screen load
