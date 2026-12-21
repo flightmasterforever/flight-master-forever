@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="19935aa1678e";
+const BUILD="6ebfe46c4506";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -1386,9 +1386,10 @@ function charSummary(){const hs=ch.hearth[fac],p=[];if(hs!=null&&N[hs]&&N[hs].f.
   if(ch.mage)p.push("Mage "+ch.mage);if(ch.druid)p.push("Druid");if(ch.gadget)p.push("Gadgetzan");if(ch.ever)p.push("Everlook");if(ch.gnome&&fac=="H")p.push("Gnomeregan");
   $("charSum").textContent=p.length?p.join(" · "):"Hearthstone, class teleports, engineering";
   $("cpSum").textContent=p.filter(x=>!x.startsWith("Hearth:")).join(" · ")||"Mage, Druid, Engineering"+(fac=="H"?", quest teleporter":"")}
-const hearthList=q=>{q=(q||"").trim().toLowerCase();const seen=new Set();
+const hearthList=q=>{q=(q||"").trim().toLowerCase();const seen=new Set(),qt=tight(norm(q));akaOf=new Map();
+  const nick=o=>{const k=nickOf(o,qt);if(k)akaOf.set(o.id,k.name);return k};
   return Object.values(N).filter(o=>(o.fp||o.town)&&o.f.has(fac)&&!o.druid&&o.id!=-110).sort((a,b)=>a.name.localeCompare(b.name))
-   .filter(o=>!seen.has(o.name)&&seen.add(o.name)).filter(o=>!q||o.name.toLowerCase().includes(q)||o.zone.toLowerCase().includes(q))
+   .filter(o=>!seen.has(o.name)&&seen.add(o.name)).filter(o=>!q||o.name.toLowerCase().includes(q)||o.zone.toLowerCase().includes(q)||nick(o))
    .sort((a,b)=>(facOf(a)=="B")-(facOf(b)=="B"))};
 function fillHearth(){$("hLegend").innerHTML=`<span><i style="background:var(--${fac})"></i>${FACN[fac]} only</span><span><i class="fB"></i>Both factions</span>`}
 function syncChar(){fillHearth();document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m==ch.mage));mageHint();$("druid").checked=ch.druid;$("gnome").checked=ch.gnome;$("questTp").hidden=fac!="H";$("gadget").checked=ch.gadget;$("ever").checked=ch.ever;charSummary()}
@@ -1407,25 +1408,41 @@ const ALIAS={
   [-215]:["MC","Rag","Ragnaros"],[-216]:["BWL","Nef","Nefarian"],[-218]:["Ony","Onyxia"],[-220]:["ZG","Hakkar"],
   [-225]:["AQ20","AQ 20","RAQ","Ruins of AQ"],[-226]:["AQ40","AQ 40","TAQ","Temple of AQ","C'Thun"],
   [-236]:["Hyjal","Mount Hyjal raid"],[-237]:["Barrow Deeps","Barrow","Barrows"],[-238]:["Barrow Deeps","Barrow","Barrows"]};
+// the same for cities, towns and zones, by name: only ones players commonly use, and each for one place alone (none is
+// also a dungeon nickname above, so no ST for Stonetalon; and none that could be two places, such as DS for Darkshire or
+// Darkshore). The route tests check that
+const TOWNNICK={"Stormwind":["SW","Stormwind City"],"Ironforge":["IF"],"Darnassus":["Darn"],"Orgrimmar":["OG","Org"],"Thunder Bluff":["TB"],"Undercity":["UC"],
+  "Booty Bay":["BB"],"Gadgetzan":["GZ","Gads","Gadget"],"Crossroads":["XR","Xroads","X-Roads"],"Southshore":["SS"],"Tarren Mill":["TM"],"Stonetalon Peak":["STP"]};
+const ZONENICK=[[["Stranglethorn","Stranglethorn Vale"],["STV","Stranglethorn Vale"]],[["Eastern Plaguelands"],["EPL"]],[["Western Plaguelands"],["WPL"]],
+  [["Swamp of Sorrows"],["SoS"]],[["Stonetalon Mountains"],["STM"]],[["Blackrock Mountain"],["BRM"]],
+  // zones the game's flight list shortens: their full names work too
+  [["Elwynn","Elwynn Forest"],["Elwynn Forest"]],[["Tirisfal","Tirisfal Glades"],["Tirisfal Glades"]],[["Hillsbrad"],["Hillsbrad Foothills"]],[["Redridge"],["Redridge Mountains"]],[["Arathi"],["Arathi Highlands"]]];
 const norm=s=>s.toLowerCase().replace(/[’‘'`]/g,"").replace(/[^a-z0-9]+/g," ").trim(),tight=s=>s.replace(/ /g,"");
 const ALIASN={};for(const id in ALIAS)ALIASN[id]=ALIAS[id].map(a=>[a,tight(norm(a))]);
+// a place's own nicknames, then its zone's: [nickname, as typed]
+const NICKN={};for(const id in N){const o=N[id],t=a=>[a,tight(norm(a))],z=ZONENICK.find(x=>x[0].includes(o.zone));NICKN[id]={town:o.inst?[]:(TOWNNICK[o.name]||[]).map(t),zone:z?z[1].map(t):[]}}
+// the city or zone nickname a search matches: typed in full, or from its third letter on ("st" is Sunken Temple, not STV)
+const nickOf=(o,qt)=>{const hit=l=>l.find(a=>a[1]==qt)||(qt.length>2&&l.find(a=>a[1].startsWith(qt)))||null,k=NICKN[o.id],a=hit(k.town)||hit(k.zone);
+  return a&&{name:a[0],full:a[1]==qt}};
 let akaOf=new Map(); // node id -> the nickname that matched in the last search (shown in the list)
 // score: -1 a nickname typed in full, 0 the name starts with it, 1 inside the name or the start of a nickname, 2 the zone
 const searchList=q=>{q=norm(q);const qt=tight(q),seen=new Set();akaOf=new Map();
   const sc=o=>{if(!q)return 0;const n=norm(o.name),z=norm(o.zone),al=ALIASN[o.id]||[];
     const inName=n.includes(q)||(qt.length>3&&tight(n).includes(qt)); // the nickname is only shown when the name itself doesn't match
     const full=al.find(a=>a[1]==qt);if(full){if(!inName)akaOf.set(o.id,full[0]);return -1}
+    const own=NICKN[o.id].town.find(a=>a[1]==qt);if(own){if(!inName)akaOf.set(o.id,own[0]);return -1} // "org": Orgrimmar, whatever else has it in its name
     if(n.startsWith(q)||n.replace(/^the /,"").startsWith(q))return 0;if(inName)return 1;
     const part=qt.length>1&&al.find(a=>a[1].startsWith(qt));if(part){akaOf.set(o.id,part[0]);return 1}
-    return z.includes(q)?2:9};
+    const nk=nickOf(o,qt),inZone=z.includes(q);if(nk){if(!inZone)akaOf.set(o.id,nk.name);return nk.full?-1:1}
+    return inZone?2:9};
   const S={};for(const o of Object.values(N))if(o.f.has(fac))S[o.id]=sc(o);
   // a category holding a nickname typed in full ("st", "dm", "mc") moves to the top, so it isn't buried under towns
-  const top=new Set(Object.keys(S).filter(id=>S[id]==-1).map(id=>catOf(N[id]))),co=o=>top.has(catOf(o))?-1:CATO[catOf(o)];
+  const top=new Set(Object.keys(S).filter(id=>S[id]==-1).map(id=>catOf(N[id]))),co=o=>CATO[catOf(o)]-(top.has(catOf(o))?100:0);
   return Object.values(N).filter(o=>o.f.has(fac)&&S[o.id]<9).sort((a,b)=>co(a)-co(b)||S[a.id]-S[b.id]||a.name.localeCompare(b.name))
     .filter(o=>{const k=o.name+o.zone;if(seen.has(k))return false;seen.add(k);return true})};
 // a search box with a dropdown. Opening it always shows the whole list (current choice marked); typing narrows it.
 function combo(inp,ul,xb,set,cur,listFn=searchList,alwaysGroup=false){let items=[],act=0,mouseFocus=false;
-  const li=(o,i,c)=>`<li role="option" id="${ul.id}-${i}" aria-selected="false" data-i="${i}" data-c="${catOf(o)}"${c?' class="cur"':""}><span class="nm">${o.inst?`<img class="ric" src="icons/${o.raid?"raid":"dungeon"}.png" alt="">`:""}${esc(o.name)}<span class="zn">, ${esc(o.zone)}</span>${listFn==searchList&&akaOf.has(o.id)?`<span class="aka">“${esc(akaOf.get(o.id))}”</span>`:""}</span>${o.inst?`<small>${o.lv}</small>`:o.dock?"<small>dock</small>":""}</li>`;
+  const li=(o,i,c)=>`<li role="option" id="${ul.id}-${i}" aria-selected="false" data-i="${i}" data-c="${catOf(o)}"${c?' class="cur"':""}><span class="nm">${o.inst?`<img class="ric" src="icons/${o.raid?"raid":"dungeon"}.png" alt="">`:""}${esc(o.name)}<span class="zn">, ${esc(o.zone)}</span>${akaOf.has(o.id)?`<span class="aka">“${esc(akaOf.get(o.id))}”</span>`:""}</span>${o.inst?`<small>${o.lv}</small>`:o.dock?"<small>dock</small>":""}</li>`;
   const mark=()=>ul.querySelectorAll("li[data-i]").forEach((li,i)=>li.setAttribute("aria-selected",i==act));
   const show=all=>{const q=all?"":inp.value;items=listFn(q);const c=cur(),grp=true;let h="",g=null;
     act=Math.max(0,items.findIndex(o=>c!=null&&(o.id==c||(o.name==N[c].name&&o.zone==N[c].zone))));if(q.trim())act=0;
