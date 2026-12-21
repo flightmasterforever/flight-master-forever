@@ -219,5 +219,43 @@
   spot("H", "Orgrimmar", "Shen'dar Village", has("Skyship Valanaar"));
   spot("H", "Valanaar", "Thunder Bluff", (r, g) => !r.none);
   spot("H", "Thendal Village", "Undercity", (r, g) => !r.none);
+  // ---------- F. trips with stops: the planner's trip against every way of sharing out the teleports ----------
+  {
+    const ONCE = ["Hearthstone", "Teleport: Stormwind", "Teleport: Ironforge", "Teleport: Orgrimmar", "Teleport: Undercity", "Teleport: Darnassus", "Teleport: Thunder Bluff",
+      "Teleport: Dalaran", "Teleport: Moonglade", "Ultrasafe Transporter: Gadgetzan", "Dimensional Ripper - Everlook"];
+    const out = R.stops = { trips: 0, problems: [], better: 0, saved: 0, slowestMs: 0 };
+    let seed = window.__stopSeed || 1; const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
+    const chars = [{}, { mage: 60 }, { druid: true }, { gadget: true, ever: true }, { mage: 60, gadget: true, ever: true }, { mage: 30, ever: true, gnome: true }];
+    for (let k = 0; k < (window.__stopTrips || 240); k++) {
+      const fac = k % 2 ? "H" : "A"; F.setFac(fac);
+      const pts = nodes.filter(o => o.f.has(fac) && !o.druid), homes = pts.filter(o => !o.inst), pick = a => a[rnd(a.length)].id;
+      F.setCh({ ...base, ...chars[rnd(chars.length)], hearth: { A: null, H: null, [fac]: pick(homes) } });
+      const trip = [pick(pts)]; for (const n = 3 + rnd(3); trip.length < n;) { const p = pick(pts); if (p !== trip[trip.length - 1]) trip.push(p) }
+      F.set(trip[0], trip[trip.length - 1]); F.setVias(trip.slice(1, -1));
+      F.setAvoid(rnd(4) ? [] : [pick(homes.filter(o => o.fp))]); F.setCool(rnd(4) ? [] : ["Hearthstone"]);
+      const t = performance.now(); F.solve(); out.slowestMs = Math.max(out.slowestMs, performance.now() - t); out.trips++;
+      const r = F.routes[0], P = m => out.problems.push(`${fac} ${trip.map(name).join(" > ")}: ${m}`);
+      // cost[i][l]: leg i with only teleport l to hand (the last one: none at all)
+      const ls = ONCE.filter(l => !F.cool.has(l)), only = l => new Set(ONCE.filter(x => x !== l)), leg = (i, used) => { F.set(trip[i], trip[i + 1]); return F.route({ tele: 1, ride: 1, used, ex: F.avoid }) };
+      const cost = trip.slice(1).map((_, i) => [...ls, null].map(l => { const q = leg(i, only(l)); return q ? q.w : Infinity }));
+      const all = (i, left) => i === cost.length ? 0 : Math.min(...cost[i].map((c, j) => j === ls.length ? c + all(i + 1, left) : left & 1 << j ? c + all(i + 1, left & ~(1 << j)) : Infinity).filter(x => x === x));
+      const want = all(0, (1 << ls.length) - 1);
+      // the old way, for comparison: each leg takes the best teleport still left
+      const used = new Set(F.cool); let greedy = 0, greedyW = 0;
+      for (let i = 0; i < cost.length; i++) { const q = leg(i, used); if (!q) { greedy = Infinity; break } greedy += q.total; greedyW += q.w; q.legs.forEach(l => ONCE.includes(l.label) && used.add(l.label)) }
+      F.set(trip[0], trip[trip.length - 1]);
+      if (!r || r.none) { if (want < Infinity) P("no route, but there is one"); continue }
+      let cur = trip[0], w = 0; const tele = [], seen = [];
+      for (const l of r.legs) { if (l.a !== cur) P("legs don't join up"); cur = l.b; if (l.kind === "tele" && ONCE.includes(l.label)) tele.push(l.label); if (l.stopEnd) seen.push(l.b) }
+      if (cur !== trip[trip.length - 1]) P("doesn't end at the destination");
+      if (seen.join() !== trip.slice(1, -1).join()) P("misses a stop or changes the order");
+      if (new Set(tele).size !== tele.length) P("uses a teleport twice");
+      if (tele.some(l => F.cool.has(l))) P("uses a teleport on cooldown");
+      if (Math.abs(r.w - want) > 0.01) P(`weighs ${r.w}, the best is ${want}`);
+      if (r.w > greedyW + 0.01) P(`${Math.round(r.w - greedyW)} sec slower than taking teleports as they come`);
+      if (greedy - r.total > 60) { out.better++; out.saved = Math.max(out.saved, greedy - r.total) }
+    }
+    F.setVias([]); F.setAvoid([]); F.setCool([]); F.setCh(base);
+  }
   return R;
 })()
