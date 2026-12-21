@@ -408,6 +408,13 @@ const artMove=()=>{if(!artF)return;const o=viewO(vb,mapBox()),S=artF.k/o.k;
 // layers bottom to top, by file: a picture keeps its place in the stack however many others come and go (a change of
 // stacking would repaint the whole layer)
 const ART_Z=["tv/d","tv/mael","tv/clouds","tvm","tvc","caves","isle","zephras"];
+// the big pictures (px pixels wide) also come as copies of a half, a quarter ... (lv of them, name@2.webp ...:
+// source/data-tools/newmap/pyramid.py). Each is shown from the smallest copy that still has at least as many pixels
+// as the screen gives it, like a map library's zoom levels: the browser then never has to decode a 1024-pixel tile
+// (or the 3072-pixel Maelstrom) again just to draw it a couple of hundred pixels wide after a zoom out
+const artSrc=(a,k)=>{if(!a.lv)return a.src;const need=a.w/k*(window.devicePixelRatio||1);let d=1;
+  while(d<2**a.lv&&a.px/(d*2)>=need)d*=2;return d>1?a.src.replace(/\.webp$/,`@${d}.webp`):a.src};
+const artDiv=src=>{const m=/@(\d+)\.webp$/.exec(src);return m?+m[1]:1};
 const ART_COARSE=/^(tv\/|isle-baked)/;
 const artZ=a=>ART_Z.findIndex(p=>a.src.startsWith(p));
 function artSync(A,moving){const o=viewO(vb,mapBox());
@@ -419,13 +426,19 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
       // ones under it, as OpenMap's do, instead of popping in
       // (tiles that come in at the edges while the map is moving just appear: a fade for each, mid-gesture, cost
       // the map several frames a zoom)
-      else{el.alt="";el.draggable=false;el.src=a.src;el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
+      else{el.alt="";el.draggable=false;el.src=el._want=artSrc(a,o.k);el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
           if(live){el.style.opacity=el._a.op;return}
           el.style.willChange="opacity";el.style.transition="opacity .25s";requestAnimationFrame(()=>{el.style.opacity=el._a.op;
             setTimeout(()=>{el.style.transition="";el.style.willChange=""},300)})};
         art.appendChild(el);el.decode().then(show,show)}
       artEls.set(key,el)}
-    else if(!moving){el._a=a;artPlace(el,a);if(!a.sh&&!el.style.transition)el.style.opacity=a.op}}
+    else if(!moving){el._a=a;artPlace(el,a);if(!a.sh&&!el.style.transition)el.style.opacity=a.op}
+}
+  // a picture another copy now fits better (each one still up, on screen or just off it): the old copy stays up until
+  // the new one is decoded, then is swapped. Mid-gesture, only to a smaller copy: the bigger ones come once the map stops
+  for(const el of artEls.values()){if(el._a.sh||!el._want)continue;const want=artSrc(el._a,o.k);
+    if(want!==el._want&&(!moving||artDiv(want)>artDiv(el._want))){el._want=want;
+      const im=new Image();im.src=want;const swap=()=>{if(el._want===want&&el.isConnected)el.src=want};im.decode().then(swap,swap)}}
   // pictures off the view are let go only once well away from it (not on every small pan)
   if(!moving){warm();const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)){el.remove();artEls.delete(key)}}
   artMove()}
@@ -437,9 +450,9 @@ const WARM_KB=3000,WARM_SZ={tv:600,tvm:50,tvc:170,zephras:130,caves:130};
 let warmT=0;const warmed=new Set();
 function warm(){clearTimeout(warmT);warmT=setTimeout(()=>{if(live)return;if(document.readyState!="complete"){addEventListener("load",warm,{once:true});return}
     const c=navigator.connection;if(c&&(c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||"")))return;
-    const k=fitBox(vb,mapBox()).k,cx=vb.x+vb.w/2,cy=vb.y+vb.h/2,have=new Set([...artEls.values()].map(e=>e._a.src));
+    const k=fitBox(vb,mapBox()).k,cx=vb.x+vb.w/2,cy=vb.y+vb.h/2,have=new Set([...artEls.values()].map(e=>e._want||e._a.src));
     const deeper=(window.devicePixelRatio||1)/k<12;/* at minimap level already: nothing finer to fetch, all of it goes to pans */
-    const want=[...artList(vb,k,1),...(deeper?artList(vb,k/2.5,.5):[])].filter(a=>a.src&&!have.has(a.src)&&!warmed.has(a.src));
+    const want=[...artList(vb,k,1).map(a=>({...a,src:artSrc(a,k)})),...(deeper?artList(vb,k/2.5,.5).map(a=>({...a,src:artSrc(a,k/2.5)})):[])].filter(a=>a.src&&!have.has(a.src)&&!warmed.has(a.src));
     const d=a=>Math.hypot(a.x+a.w/2-cx,a.y+a.h/2-cy);want.sort((a,b)=>d(a)-d(b));let kb=0;
     for(const a of want){if(warmed.has(a.src))continue;const sz=WARM_SZ[a.src.split("/")[0]]||500;if(kb+sz>WARM_KB)break;kb+=sz;
       warmed.add(a.src);const im=new Image();im.fetchPriority="low";im.src=a.src}},700)}
@@ -451,11 +464,11 @@ function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+
   // real coasts, lakes and rivers from its water, a dark sea with lit shallows) into 1024-pixel tiles at 3 pixels a
   // map unit, lossless (source/data-tools/newmap/)
   {const U=1024/3;for(let r=0;r*U<MH;r++)for(let c=0;c*U<MW;c++){const w=Math.min(U,MW-c*U),h=Math.min(U,MH-r*U);
-    if(inV(c*U,r*U,w,h))A.push({src:`tv/d_${r}_${c}.webp`,x:c*U,y:r*U,w:w+0.4,h:h+0.4,op:1})}}
+    if(inV(c*U,r*U,w,h))A.push({src:`tv/d_${r}_${c}.webp`,x:c*U,y:r*U,w:w+0.4,h:h+0.4,op:1,px:1024*(w+0.4)/U,lv:3})}}
   // the Maelstrom turns (two layers spinning at different speeds, by CSS) and, zoomed out, clouds drift over the sea
-  {const MX=1491,MY=1020;if(inV(MX-260,MY-260,520,520)){A.push({src:"tv/maelstrom1.webp",x:MX-260,y:MY-260,w:520,h:520,op:1});
-    A.push({src:"tv/maelstrom2.webp",x:MX-130,y:MY-130,w:260,h:260,op:.9})}}
-  {const cop=Math.max(0,Math.min(.32,(k-0.9)/2.5));if(cop>0.02)A.push({src:"tv/clouds.webp",x:-60,y:-40,w:MW+120,h:MH+80,op:cop})}
+  {const MX=1491,MY=1020;if(inV(MX-260,MY-260,520,520)){A.push({src:"tv/maelstrom1.webp",x:MX-260,y:MY-260,w:520,h:520,op:1,px:3072,lv:4});
+    A.push({src:"tv/maelstrom2.webp",x:MX-130,y:MY-130,w:260,h:260,op:.9,px:1536,lv:3})}}
+  {const cop=Math.max(0,Math.min(.32,(k-0.9)/2.5));if(cop>0.02)A.push({src:"tv/clouds.webp",x:-60,y:-40,w:MW+120,h:MH+80,op:cop,px:1503,lv:2})}
   // closer in, one tile per game map tile: a 256-pixel one, then the game's own 512-pixel minimap tile toned to the
   // repainted map, with the game's shorelines, piers, bridges and ships drawn in (lossless); only tiles on screen load
   const mq=(window.devicePixelRatio||1)/k,mop=mq>9?Math.min(1,(mq-9)/3):0;
@@ -474,7 +487,7 @@ function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+
     if(op>0.01)A.push({src:t[0],x:t[1],y:t[2],w:t[3],h:t[4],op})}
   // Zephras Isle floats in Skywall (the plane of air); Blizzard gives it no place on Azeroth, so it is drawn in the open sky north of the Maelstrom, at true scale
   // (from its own game minimap; its halo and drop shadow are baked into the picture: source/data-tools/newmap/islebake2.py)
-  if(G.isle){const [ix,iy,iw,ih]=G.isle;A.push({src:"isle-baked.webp",x:ix-.3*iw,y:iy-.3*ih,w:1.6*iw,h:1.7*ih,op:1})}
+  if(G.isle){const [ix,iy,iw,ih]=G.isle;A.push({src:"isle-baked.webp",x:ix-.3*iw,y:iy-.3*ih,w:1.6*iw,h:1.7*ih,op:1,px:2194,lv:3})}
   // and its own minimap over it, at the same zoom as the continents' (the island has a minimap of its own, Map 2991)
   if(mop>0&&G.isleMini)for(const t of G.isleMini)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3]+0.2,h:t[4]+0.2,op:mop});
   return A}
