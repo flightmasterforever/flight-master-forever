@@ -382,6 +382,9 @@ const artMove=()=>{if(!artF)return;const o=viewO(vb,mapBox()),S=artF.k/o.k;
 // stacking would repaint the whole layer)
 const ART_Z=["tv/d","tv/mael","tv/clouds","tvm","tvc","caves","isle","zephras"];
 const ART_COARSE=/^(tv\/|isle-baked)/;
+// the base map's tiles (54 for the whole world) are kept once loaded, even off screen, so zooming back out shows them
+// at once instead of fetching and decoding each again
+const ART_KEEP=/^tv\/d_/;
 const artZ=a=>ART_Z.findIndex(p=>a.src.startsWith(p));
 function artSync(A,moving){const o=viewO(vb,mapBox());
   if(!moving&&(!artF||Math.abs(artF.k/o.k-1)>1e-9)){artF=o;for(const [key,el] of artEls)artPlace(el,el._a)}
@@ -397,7 +400,7 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
       artEls.set(key,el)}
     else if(!moving){el._a=a;artPlace(el,a);if(!a.sh&&!el.style.transition)el.style.opacity=a.op}}
   // pictures off the view are let go only once well away from it (not on every small pan)
-  if(!moving){warm();const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)){el.remove();artEls.delete(key)}}
+  if(!moving){warm();const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)&&!ART_KEEP.test(el._a.src||"")){el.remove();artEls.delete(key)}}
   artMove()}
 // once the map has been still for a moment (and the page has finished loading), fetch ahead what a pan of a
 // screen, and the next zoom in on what's on screen, would show (as OpenMap loads its next layer's files a little
