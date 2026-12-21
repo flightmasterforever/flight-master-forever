@@ -201,10 +201,13 @@ const svg=$("map");const home={x:0,y:0,w:MW,h:MH};let vb={...home};
 const KEEP_ON_MAP=true;
 // keep one axis on the parchment: inside it while zoomed in; while zoomed out past it (tall phone screens), the parchment
 // stays wholly in view but can sit anywhere, so a route can be framed above the bottom sheet
-const keepOn=(v,size,M)=>size>=M?Math.min(0,Math.max(M-size,v)):Math.max(0,Math.min(M-size,v));
+// pad: how much of the view the panel covers on the left, so the sheet's left edge can be pulled clear of it
+const keepOn=(v,size,M,pad=0)=>size>=M?Math.min(0,Math.max(Math.min(M-size,-pad),v)):Math.max(-pad,Math.min(M-size,v));
+const PANEL=392;  // the open panel's right edge on bigger screens: 12 in from the left, 380 wide (shell.html)
+const panelPad=()=>innerWidth>700?PANEL*vb.w/innerWidth:0;
 // on phones the bottom sheet covers the lower part of the map, so only the part above it has to stay on the parchment
 let shownFrac=()=>1;
-const clampVB=()=>{if(KEEP_ON_MAP){const f=shownFrac();vb.x=keepOn(vb.x,vb.w,MW);vb.y=keepOn(vb.y,vb.h*f,MH)}};
+const clampVB=()=>{if(KEEP_ON_MAP){const f=shownFrac();vb.x=keepOn(vb.x,vb.w,MW,panelPad());vb.y=keepOn(vb.y,vb.h*f,MH)}};
 // phones draw the map past the screen's edges (OX, OY pixels each side), so a one-finger drag slides over map that's
 // already drawn instead of waiting for a redraw. vb is always the part on screen; the svg's own viewBox is widened
 let OX=0,OY=0;
@@ -407,7 +410,7 @@ const artMove=()=>{if(!artF)return;const o=viewO(vb,mapBox()),S=artF.k/o.k;
   art.style.transform=`translate3d(${(artF.x0-o.x0)/o.k-OX}px,${(artF.y0-o.y0)/o.k-OY}px,0) scale(${S})`};/* the layer's corner sits OX, OY off screen, as the svg's does */
 // layers bottom to top, by file: a picture keeps its place in the stack however many others come and go (a change of
 // stacking would repaint the whole layer)
-const ART_Z=["tv/d","tv/mael","tv/clouds","tvm","tvc","caves","isle","zephras"];
+const ART_Z=["tv/sea","tv/d","tv/mael","tv/clouds","tvm","tvc","caves","isle","zephras"];
 // the big pictures (px pixels wide) also come as copies of a half, a quarter ... (lv of them, name@2.webp ...:
 // source/data-tools/newmap/pyramid.py). Each is shown from the smallest copy that still has at least as many pixels
 // as the screen gives it, like a map library's zoom levels: the browser then never has to decode a 1024-pixel tile
@@ -421,7 +424,7 @@ const artZ=a=>ART_Z.findIndex(p=>a.src.startsWith(p));
 // one that fits the screen as soon as that has loaded, so a slow connection shows the whole map in a few seconds instead
 // of tile by tile. Land on screen is fetched first; the Maelstrom, the clouds and what's off screen wait their turn
 let opening=true;
-const artPrio=a=>a.x+a.w<vb.x||a.x>vb.x+vb.w||a.y+a.h<vb.y||a.y>vb.y+vb.h||/^tv\/(mael|clouds)/.test(a.src)?"low":a.src.startsWith("tv/d")?"high":"auto";
+const artPrio=a=>a.x+a.w<vb.x||a.x>vb.x+vb.w||a.y+a.h<vb.y||a.y>vb.y+vb.h||/^tv\/(sea|mael|clouds)/.test(a.src)?"low":a.src.startsWith("tv/d")?"high":"auto";
 // swap a picture to another of its copies: the one up stays until the new one is decoded
 const artSwap=(el,want)=>{el._want=want;const im=new Image();if(opening)im.fetchPriority=artPrio(el._a);im.src=want;
   im.decode().then(()=>{if(el._want===want&&el.isConnected)el.src=want},()=>{if(el._want===want)el._want=el.getAttribute("src")})};
@@ -475,6 +478,8 @@ function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+
   // the map: the game's minimap terrain for the whole world, repainted (relief shading from the game's terrain heights,
   // real coasts, lakes and rivers from its water, a dark sea with lit shallows) into 1024-pixel tiles at 3 pixels a
   // map unit, lossless (source/data-tools/newmap/)
+  // past the sheet's edges the open sea goes on (source/data-tools/newmap/surround.py has the same numbers)
+  if(v.x<0||v.y<0||v.x+v.w>MW||v.y+v.h>MH)A.push({src:"tv/sea.webp",x:-1800,y:-1000,w:6600,h:4000,op:1,px:3300,lv:2});
   {const U=1024/3;for(let r=0;r*U<MH;r++)for(let c=0;c*U<MW;c++){const w=Math.min(U,MW-c*U),h=Math.min(U,MH-r*U);
     if(inV(c*U,r*U,w,h))A.push({src:`tv/d_${r}_${c}.webp`,x:c*U,y:r*U,w:w+0.4,h:h+0.4,op:1,px:1024*(w+0.4)/U,lv:3})}}
   // the Maelstrom turns (two layers spinning at different speeds, by CSS) and, zoomed out, clouds drift over the sea
@@ -870,7 +875,11 @@ const fitRoute=()=>{const r=routes[ri];if(r&&r.nodes&&r.nodes.length)fit(r.nodes
 // out as zooming goes
 let homeW=MW,fitW=0;const maxW=()=>Math.max(homeW,fitW);
 const FILL=true;
-const homeView=()=>{const r=screenBox();const wide=document.body.classList.contains("search")&&innerWidth>700;const card=wide?{right:-8,height:0}:document.querySelector(".card").getBoundingClientRect();const narrow=innerWidth<=700;
+const homeView=()=>{const r=screenBox();const wide=document.body.classList.contains("search")&&innerWidth>700;const narrow=innerWidth<=700;
+  // with room for it, both continents open to the right of the panel, also while it's still the small search box: it
+  // grows into the panel once a place is chosen, and the land is already clear of it. The sea goes on past the sheet there
+  const beside=!narrow&&innerWidth>=1200&&r.height<=r.width*1.1;
+  const card=beside?{right:PANEL}:wide?{right:-8}:document.querySelector(".card").getBoundingClientRect();
   // phones and upright tablets open on your faction's home continent (Alliance: Eastern Kingdoms, Horde: Kalimdor),
   // and the map always fills the screen; bigger screens show all the land
   // (Zephras Isle lies in the sky over the middle of the sheet, so it's left out of a continent's fit: it pulled the
@@ -880,12 +889,14 @@ const homeView=()=>{const r=screenBox();const wide=document.body.classList.conta
   // tablets held upright too: their whole-land view is mostly the empty sea between the continents
   const tall=!narrow&&r.height>r.width*1.1;
   const pts=Object.values(N).filter(o=>(!narrow&&!tall)||!FILL||half(o));let x0=Math.min(...pts.map(o=>o.x)),x1=Math.max(...pts.map(o=>o.x)),y0=Math.min(...pts.map(o=>o.y)),y1=Math.max(...pts.map(o=>o.y));
-  const m=60;x0-=m;x1+=m;y0-=m;y1+=m;const cw=x1-x0,chh=y1-y0;
+  const m=60;x0-=m;x1+=m;y0-=m;y1+=m;
+  if(beside){x0=Math.min(x0,315);x1=Math.max(x1,2715);y0=Math.min(y0,200);y1=Math.max(y1,1735)}/* coast to coast, with the islets off Lordaeron */
+  const cw=x1-x0,chh=y1-y0;
   const pad=narrow?12:28;const freeW=(narrow?r.width:r.width-card.right-8)-pad*2,freeH=(narrow?r.height-sheetH():r.height)-pad*2;
   // fit the land, but never so far out that the desk shows past the parchment's edge: on squarer or smaller
   // screens that means trimming a little off the sides rather than showing the whole sheet
   // (on phones the whole land is shown even if that means some desk above and below the parchment)
-  const fitS=Math.max(cw/freeW,chh/freeH),sc=narrow&&!FILL?fitS:Math.min(fitS,MW/r.width,MH/r.height);const fcx=narrow?r.width/2:card.right+8+pad+freeW/2,fcy=narrow?(r.height-sheetH())/2:r.height/2;
+  const fitS=Math.max(cw/freeW,chh/freeH),sc=beside||narrow&&!FILL?fitS:Math.min(fitS,MW/r.width,MH/r.height);const fcx=narrow?r.width/2:card.right+8+pad+freeW/2,fcy=narrow?(r.height-sheetH())/2:r.height/2+(beside?Math.min(37,Math.max(0,(r.height-chh/sc)/2-8)):0);/* (a little lower where there's room: the search box is at the top) */
   const w=r.width*sc,h=r.height*sc;let x=(x0+x1)/2-fcx*sc,y=(y0+y1)/2-fcy*sc;
   vb={x,y,w,h};setVB();homeW=vb.w;fitW=0};
 
