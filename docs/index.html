@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="fecda14a903e";
+const BUILD="8a2d3886ba78";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -947,6 +947,33 @@ function linePts(d,st,box){const t=d.match(/[MLCQ]|-?\d*\.?\d+(?:e[-+]?\d+)?/g)|
         else{px=r*r*P[0][0]+2*r*q*P[1][0]+q*q*P[2][0];py=r*r*P[0][1]+2*r*q*P[1][1]+q*q*P[2][1]}
         line(px,py)}}}
   return out}
+// a dashed line's path cut to the part near box (M, L, C and Q, as legD and sailD write them). The browser dashes
+// a whole path every time it paints it, however little of it is on screen: right in close a boat route thousands of
+// map units long is hundreds of thousands of tiny dashes, and zooming out from there stalled the map for most of a
+// second as they were painted again and again. Long curves are traced as short straight pieces first
+function cutD(d,box){const t=d.match(/[MLCQ]|-?\d*\.?\d+(?:e[-+]?\d+)?/g)||[];let i=0,c="M",x=0,y=0,o="",pen=false;
+  const x0=box.x,y0=box.y,x1=box.x+box.w,y1=box.y+box.h,big=Math.max(box.w,box.h)/8,f=v=>+v.toFixed(2);
+  const seg=(ax,ay,bx,by)=>{let u0=0,u1=1;const dx=bx-ax,dy=by-ay;/* Liang-Barsky clip of one straight piece */
+    for(const [p,q] of [[-dx,ax-x0],[dx,x1-ax],[-dy,ay-y0],[dy,y1-ay]]){if(!p){if(q<0)return pen=false;continue}const r=q/p;
+      if(p<0){if(r>u1)return pen=false;if(r>u0)u0=r}else{if(r<u0)return pen=false;if(r<u1)u1=r}}
+    if(!pen||u0>0)o+=`M${f(ax+u0*dx)},${f(ay+u0*dy)}`;o+=`L${f(ax+u1*dx)},${f(ay+u1*dy)}`;pen=u1>=1};
+  while(i<t.length){if(/[MLCQ]/.test(t[i]))c=t[i++];const v=[];const nv=c=="C"?6:c=="Q"?4:2;for(let j=0;j<nv;j++)v.push(+t[i++]);
+    if(v.some(isNaN))break;
+    if(c=="M"){x=v[0];y=v[1];pen=false;continue}
+    const P=[[x,y]];for(let j=0;j<nv;j+=2)P.push([v[j],v[j+1]]);const [ex,ey]=P[P.length-1];
+    const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]);
+    if(Math.max(...xs)<x0||Math.min(...xs)>x1||Math.max(...ys)<y0||Math.min(...ys)>y1){pen=false}
+    else if(c=="L")seg(x,y,ex,ey);
+    else{let poly=0;for(let j=1;j<P.length;j++)poly+=Math.hypot(P[j][0]-P[j-1][0],P[j][1]-P[j-1][1]);
+      const inside=Math.min(...xs)>=x0&&Math.max(...xs)<=x1&&Math.min(...ys)>=y0&&Math.max(...ys)<=y1;
+      if(inside||poly<big){if(!pen)o+=`M${x},${y}`;o+=c+v.join(" ").replace(/(\S+) (\S+)/g,"$1,$2");pen=true}
+      else{const n=Math.min(256,Math.max(8,Math.ceil(poly/big*4)));let px=x,py=y;
+        for(let u=1;u<=n;u++){const q=u/n,r=1-q;let qx,qy;
+          if(c=="C"){qx=r*r*r*P[0][0]+3*r*r*q*P[1][0]+3*r*q*q*P[2][0]+q*q*q*P[3][0];qy=r*r*r*P[0][1]+3*r*r*q*P[1][1]+3*r*q*q*P[2][1]+q*q*q*P[3][1]}
+          else{qx=r*r*P[0][0]+2*r*q*P[1][0]+q*q*P[2][0];qy=r*r*P[0][1]+2*r*q*P[1][1]+q*q*P[2][1]}
+          seg(px,py,qx,qy);px=qx;py=qy}}}
+    x=ex;y=ey}
+  return o}
 function declutter(k){
   const placed=[],hit=b=>placed.some(p=>b.x<p.x+p.w&&b.x+b.w>p.x&&b.y<p.y+p.h&&b.y+b.h>p.y);
   // every marker on the map is in the way too
@@ -1072,16 +1099,19 @@ function draw(){
       s+=`<text class="lb" data-p="4" x="${l[1]}" y="${l[2]}" font-size="${8.5*k}" fill="#e2d9c2" opacity=".78">${esc(l[0])}</text>`}
     s+=`</g>`}
   const dim=route?.35:1;
+  // dashed lines are drawn only near the view (two screens each way, so a drag or a zoom out still has them): see cutD
+  const CB={x:vb.x-2*vb.w,y:vb.y-2*vb.h,w:5*vb.w,h:5*vb.h};
   s+=`<g stroke-linecap="round">`;
   for(const [a,b] of lines){if(!fly(a)||!fly(b))continue;const nw=N[a].isNew||N[b].isNew;
-    s+=`<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}" stroke="${nw?"#ffcf4a":"#1d1408"}" stroke-opacity="${(nw?.95:.6)*dim}" stroke-width="${(nw?1.8:1.3)*k}"${N[a].druid||N[b].druid?` stroke-dasharray="${2*k} ${4*k}"`:""}/>`}
+    if(N[a].druid||N[b].druid){const d=cutD(`M${N[a].x},${N[a].y}L${N[b].x},${N[b].y}`,CB);if(d)s+=`<path d="${d}" stroke="${nw?"#ffcf4a":"#1d1408"}" stroke-opacity="${(nw?.95:.6)*dim}" stroke-width="${(nw?1.8:1.3)*k}" stroke-dasharray="${2*k} ${4*k}"/>`;continue}
+    s+=`<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}" stroke="${nw?"#ffcf4a":"#1d1408"}" stroke-opacity="${(nw?.95:.6)*dim}" stroke-width="${(nw?1.8:1.3)*k}"/>`}
   {const seen=new Set();for(const t of TR){if(!tUse(t)||seen.has(t[1]))continue;seen.add(t[1]);
-    const d=t[0]=="Tram"?`M${N[2].x},${N[2].y}L${N[6].x},${N[6].y}`:sailD(t[1]);if(!d)continue;
+    const d=t[0]=="Tram"?`M${N[2].x},${N[2].y}L${N[6].x},${N[6].y}`:cutD(sailD(t[1]),CB);if(!d)continue;
     s+=`<path d="${d}" fill="none" stroke="${NEWR.has(t[1])?"#ffcf4a":"#f3ead7"}" stroke-opacity="${.85*dim}" stroke-width="${1.5*k}" stroke-dasharray="${1.5*k} ${4*k}"/>`}}
-  for(const [a,b] of G.walks){if(!vis(a)||!vis(b))continue;s+=`<path fill="none" d="${legD({a,b,kind:"walk"})}" stroke="#f3ead7" stroke-opacity="${.6*dim}" stroke-width="${1.1*k}" stroke-dasharray="${1*k} ${3*k}"/>`}
+  for(const [a,b] of G.walks){if(!vis(a)||!vis(b))continue;const d=cutD(legD({a,b,kind:"walk"}),CB);if(d)s+=`<path fill="none" d="${d}" stroke="#f3ead7" stroke-opacity="${.6*dim}" stroke-width="${1.1*k}" stroke-dasharray="${1*k} ${3*k}"/>`}
   s+=`</g>`;
   if(route&&route.legs.length){s+=`<g fill="none" stroke-linecap="round" stroke-linejoin="round">`;
-    for(const l of route.legs){const d=legD(l);const tele=l.kind=="tele";const dash=l.kind=="fly"?[14*k,4*k]:[6*k,6*k];
+    for(const l of route.legs){const d=cutD(legD(l),CB);if(!d)continue;const tele=l.kind=="tele";const dash=l.kind=="fly"?[14*k,4*k]:[6*k,6*k];
       s+=`<path d="${d}" stroke="#1b1208" stroke-width="${8*k}" stroke-opacity="${tele?.35:.7}"/><path class="rline" d="${d}" stroke="${tele?"#b98cff":l.kind=="walk"?"#e8413a":"var(--route)"}" stroke-width="${4*k}" stroke-dasharray="${dash.join(" ")}" style="--dash:${-(dash[0]+dash[1])}px;animation-duration:${(dash[0]+dash[1])/k/DASH_PX_S}s"/>`}
     s+=`</g>`}
   // the game's own boat and zeppelin icons at each dock and tower; bigger for the ones this route uses
