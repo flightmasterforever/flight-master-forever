@@ -22,6 +22,7 @@ Inputs:
                                                    https://wago.tools/api/casc/<FileDataID>?download&version=1.60.1.71037
 Run:  python cavemaps.py <work>      (Pillow; run from the repository, ALWAYS right after caves.py, which drops
       these from the list: PR #32 ran caves.py alone and the cave maps went missing from the site)
+Then run caveterrain.py, which swaps in the game's own minimap pictures where the game has them (27 of these).
 OpenMap v0.8.16 left out Frostmane Hold (470): Blizzard's picture is of the later, rebuilt cave. It's in caves.py now.
 """
 import json, re, sys
