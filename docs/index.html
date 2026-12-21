@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="8a2d3886ba78";
+const BUILD="9b6bd7675306";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -1023,7 +1023,10 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
       if(a.sh)art.appendChild(el);
       // a new picture goes in only once decoded (so drawing it never waits on decoding), then fades in over the
       // ones under it, as OpenMap's do, instead of popping in
+      // (tiles that come in at the edges while the map is moving just appear: a fade for each, mid-gesture, cost
+      // the map several frames a zoom)
       else{el.alt="";el.draggable=false;el.src=a.src;el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
+          if(live){el.style.opacity=el._a.op;return}
           el.style.willChange="opacity";el.style.transition="opacity .25s";requestAnimationFrame(()=>{el.style.opacity=el._a.op;
             setTimeout(()=>{el.style.transition="";el.style.willChange=""},300)})};
         art.appendChild(el);el.decode().then(show,show)}

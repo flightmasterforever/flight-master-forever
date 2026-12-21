@@ -417,7 +417,10 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
       if(a.sh)art.appendChild(el);
       // a new picture goes in only once decoded (so drawing it never waits on decoding), then fades in over the
       // ones under it, as OpenMap's do, instead of popping in
+      // (tiles that come in at the edges while the map is moving just appear: a fade for each, mid-gesture, cost
+      // the map several frames a zoom)
       else{el.alt="";el.draggable=false;el.src=a.src;el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
+          if(live){el.style.opacity=el._a.op;return}
           el.style.willChange="opacity";el.style.transition="opacity .25s";requestAnimationFrame(()=>{el.style.opacity=el._a.op;
             setTimeout(()=>{el.style.transition="";el.style.willChange=""},300)})};
         art.appendChild(el);el.decode().then(show,show)}
