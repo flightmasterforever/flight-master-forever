@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="13fe9ca58904";
+const BUILD="c061f53d4097";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -56,14 +56,14 @@ const BUILD="13fe9ca58904";
 <meta property="og:title" content="Flight Master: Forever">
 <meta property="og:description" content="Plan the fastest trip across Azeroth in WoW: Forever: flight paths, boats, zeppelins and teleports on one map.">
 <meta property="og:url" content="https://flightmasterforever.com/">
-<meta property="og:image" content="https://flightmasterforever.com/og-image.jpg">
+<meta property="og:image" content="https://flightmasterforever.com/og-image.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The Flight Master: Forever route planner, showing a route from Stormwind to Ratchet on the world map">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Flight Master: Forever">
 <meta name="twitter:description" content="Plan the fastest trip across Azeroth in WoW: Forever: flight paths, boats, zeppelins and teleports on one map.">
-<meta name="twitter:image" content="https://flightmasterforever.com/og-image.jpg">
+<meta name="twitter:image" content="https://flightmasterforever.com/og-image.jpg?v=2">
 <title>Flight Master: Forever</title>
 <style>
 /* VOICE: a quick travel planner you glance at between quests.
@@ -551,13 +551,13 @@ ol.steps .pin::before{box-shadow:0 0 0 2px #0b0b0b}
       <li><b>Mages:</b> Teleport: Stormwind and Ironforge (Alliance) or Orgrimmar and Undercity (Horde) from level 20; Teleport: Darnassus or Thunder Bluff from level 30. Darnassus connects to Rut'theran Village through the portal at the tree's base.</li>
       <li><b>Druids:</b> Teleport: Moonglade (level 10) goes to Nighthaven. Horde druids also get a flight from Moonglade to Thunder Bluff, and Alliance druids one from Moonglade to Rut'theran Village.</li>
       <li><b>Engineers:</b> the Ultrasafe Transporter goes to Gadgetzan (Gnomish Engineering, skill 260) and the Dimensional Ripper to Everlook (Goblin Engineering, skill 260). Both can misfire, and their cooldowns aren't tracked.</li>
-      <li>Spell levels and engineering requirements are from the WoW: Forever client data (build 1.60.1.71037, unchanged through 1.60.1.71139).</li>
+      <li>Spell levels and engineering requirements are from the WoW: Forever client data (build 1.60.1.71037, unchanged through 1.60.1.71542).</li>
     </ul>
     <h3>Boats, zeppelins and the tram</h3>
     <table class="stack"><thead><tr><th>Type</th><th>Route</th><th>Faction</th></tr></thead><tbody id="ttable"></tbody></table>
     <h3>About the data</h3>
     <ul>
-      <li>The map art, flight master positions, routes, fares and flight paths come from World of Warcraft®: Forever's game files (build 1.60.1.71037, checked against 1.60.1.71139, the newest so far), via <a href="https://wago.tools">wago.tools</a>.</li>
+      <li>The map art, flight master positions, routes, fares and flight paths come from World of Warcraft®: Forever's game files (build 1.60.1.71037, checked against 1.60.1.71542, the newest live build as of December 21, 2026), via <a href="https://wago.tools">wago.tools</a>.</li>
       <li>The map is the game's own minimap terrain, repainted for the site: hills shaded from the game's terrain heights, coasts, lakes and rivers from its water, and piers, bridges and ships drawn from its models (build 1.60.1.71427). Place names inside the zones are the game's own areas.</li>
       <li>Flight times are estimates at about 30 yards a second along the real flight path, plus a few seconds to take off and land. Boats and zeppelins count as about 5 minutes including the wait at the dock, and the tram as about 5 minutes including the walk from each flight master. Routes are ranked by total time, but a route within half a minute of the quickest that costs at least 1 silver less counts as the fastest.</li>
       <li>A "Cheaper" route is only shown when it's worth it: it saves at least 1 silver and a fifth of the fare, adds no more than 5 minutes (or half the trip again, if that's less), and saves at least 1 silver for every extra minute. When the fastest way also costs at least 1 silver less than every other way shown (or is free, like the hearthstone), it's marked both "Fastest" and "Cheapest".</li>
@@ -1646,7 +1646,9 @@ $("cpTog").onclick=()=>{const t=$("cpTog");t.setAttribute("aria-expanded",t.getA
 const margins=()=>{OX=Math.round(innerWidth*(phone.matches?.4:.3));OY=Math.round(innerHeight*.3);
   Object.assign(svg.style,{left:-OX+"px",top:-OY+"px",width:`calc(100% + ${2*OX}px)`,height:`calc(100% + ${2*OY}px)`})};
 margins();addEventListener("resize",()=>{const o=[OX,OY];margins();if(o[0]!=OX||o[1]!=OY){setVB();draw()}});
-renderVias();sheet("peek");searchMode();homeView();update(false);
+renderVias();sheet("peek");searchMode();homeView();
+// a shared link opens zoomed to its route, clear of the panel, as if the places had been picked by hand
+update(fromLink&&from!=null&&to!=null);
 }
 
 </script>
