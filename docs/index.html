@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="1664ed599123";
+const BUILD="fecda14a903e";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -823,7 +823,7 @@ const setVB=()=>{clampVB();applyVB(mapBox());artMove()};
 let live=null;
 const mapBox=()=>live?live.r:screenBox();
 let redrawT=0;
-const liveStart=()=>{hideTip();clearTimeout(redrawT);if(!live){live={vb:{...vb},r:screenBox()};svg.classList.add("moving")}};
+const liveStart=()=>{hideTip();clearTimeout(redrawT);if(!live){const r=screenBox();live={vb:{...vb},r,k0:fitBox(vb,r).k};svg.classList.add("moving")}};
 const liveShow=()=>{if(live&&!live.raf)live.raf=requestAnimationFrame(liveFrame)};/* at most once a frame (two fingers send two moves) */
 const liveFrame=()=>{if(!live)return;live.raf=0;clampVB();const r=live.r,a=fitBox(live.vb,r),b=fitBox(vb,r);
   // the svg's corner sits OX, OY off screen; S and (tx,ty) move what was drawn to where the new view wants it
@@ -832,7 +832,10 @@ const liveFrame=()=>{if(!live)return;live.raf=0;clampVB();const r=live.r,a=fitBo
   // (dragged past the margin, or zoomed out) is the real view set (no full redraw), at most a few times a second
   const gap=Math.max((tx-OX)/r.width,(ty-OY)/r.height,(r.width+OX-tx-(r.width+2*OX)*S)/r.width,(r.height+OY-ty-(r.height+2*OY)*S)/r.height);
   const now=performance.now();artMove();
-  if(now-(live.ta||0)>150){live.ta=now;artSync(artList(vb,fitBox(vb,r).k),true)}
+  // while zooming out, only the base map is added for the edges coming into view: the finer tiles of every zoom passed
+  // through on the way out (well over a hundred) would each be fetched, decoded and faded in, only to be dropped
+  // when the gesture ends. The finer tiles already on screen stay, and the right ones for where the zoom stops load then
+  if(now-(live.ta||0)>150){live.ta=now;const k=fitBox(vb,r).k;let A=artList(vb,k);if(k>live.k0*1.02)A=A.filter(a=>!a.sh&&ART_COARSE.test(a.src));artSync(A,true)}
   if(gap>.04&&now-(live.t||0)>200){
     live.t=now;live.vb={...vb};applyVB(r);svg.style.transform="";return}
   svg.style.transform=`translate3d(${tx}px,${ty}px,0) scale3d(${S},${S},1)`};/* 3D: kept on the graphics chip as one picture */
@@ -984,6 +987,7 @@ const artMove=()=>{if(!artF)return;const o=viewO(vb,mapBox()),S=artF.k/o.k;
 // layers bottom to top, by file: a picture keeps its place in the stack however many others come and go (a change of
 // stacking would repaint the whole layer)
 const ART_Z=["tv/d","tv/mael","tv/clouds","tvm","tvc","caves","isle","zephras"];
+const ART_COARSE=/^(tv\/|isle-baked)/;
 const artZ=a=>ART_Z.findIndex(p=>a.src.startsWith(p));
 function artSync(A,moving){const o=viewO(vb,mapBox());
   if(!moving&&(!artF||Math.abs(artF.k/o.k-1)>1e-9)){artF=o;for(const [key,el] of artEls)artPlace(el,el._a)}
