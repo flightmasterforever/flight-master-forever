@@ -438,7 +438,7 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
   // the new one is decoded, then is swapped. Mid-gesture, only to a smaller copy: the bigger ones come once the map stops
   for(const el of artEls.values()){if(el._a.sh||!el._want)continue;const want=artSrc(el._a,o.k);
     if(want!==el._want&&(!moving||artDiv(want)>artDiv(el._want))){el._want=want;
-      const im=new Image();im.src=want;const swap=()=>{if(el._want===want&&el.isConnected)el.src=want};im.decode().then(swap,swap)}}
+      const im=new Image();im.src=want;im.decode().then(()=>{if(el._want===want&&el.isConnected)el.src=want},()=>{if(el._want===want)el._want=el.getAttribute("src")})}}
   // pictures off the view are let go only once well away from it (not on every small pan)
   if(!moving){warm();const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)){el.remove();artEls.delete(key)}}
   artMove()}
