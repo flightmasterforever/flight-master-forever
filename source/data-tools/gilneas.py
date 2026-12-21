@@ -1,4 +1,4 @@
-"""Gilneas: Blizzard's own map of it, laid in where the map was blank: docs/gaps/gilneas.webp, "gaps" in src/gdata.js.
+"""Gilneas: Blizzard's own map of it, laid in where the map was blank: source/old-map/gaps/gilneas.webp, "gaps" in src/gdata.js.
 
 No zone map in the game's tables covers Gilneas (walled off in classic), so the map showed only the world map's blurry
 continent art there. The game's files still hold a Gilneas base map (12 tiles, 4 across, 3 down, 1002 x 668 of
@@ -56,7 +56,7 @@ hires = json.loads(re.search(r'"hires3":(\[\[.*?\]\])', g).group(1))
 cover = Image.new("L", (1002, 668), 0)
 for f, hx, hy, hw, hh in hires:
     if hx > x1 or hx + hw < x0 or hy > y1 or hy + hh < y0: continue
-    t = Image.open(repo / "docs" / f).convert("RGBA").getchannel("A")
+    t = Image.open(repo / "source" / "old-map" / f).convert("RGBA").getchannel("A")
     sx, sy = 1002 / (x1 - x0), 668 / (y1 - y0)
     t = t.resize((max(1, round(hw * sx)), max(1, round(hh * sy))), Image.BILINEAR)
     cover.paste(t, (round((hx - x0) * sx), round((hy - y0) * sy)), t)
@@ -66,7 +66,7 @@ m = np.minimum(np.asarray(mask), np.asarray(free)).astype(np.uint8)
 ref = []
 for f, hx, hy, hw, hh in hires:
     if abs(hx + hw / 2 - (x0 + x1) / 2) < 400 and abs(hy + hh / 2 - (y0 + y1) / 2) < 400:
-        t = np.asarray(Image.open(repo / "docs" / f).convert("RGBA")).astype(np.float32)
+        t = np.asarray(Image.open(repo / "source" / "old-map" / f).convert("RGBA")).astype(np.float32)
         ref.append(t[t[..., 3] > 250][:, :3])
 ref = np.concatenate(ref)
 src = a[keep > 0]
@@ -75,10 +75,10 @@ for c in range(3):
     out[..., c] = (a[..., c] - src[:, c].mean()) / (src[:, c].std() + 1e-6) * ref[:, c].std() * 0.9 + ref[:, c].mean()
 out = np.clip(out, 0, 255).astype(np.uint8)
 res = Image.fromarray(np.dstack([out, m]), "RGBA")
-(repo / "docs" / "gaps").mkdir(exist_ok=True)
-res.save(repo / "docs" / "gaps" / "gilneas.webp", lossless=True, quality=100, method=6)
+(repo / "source" / "old-map" / "gaps").mkdir(exist_ok=True)
+res.save(repo / "source" / "old-map" / "gaps" / "gilneas.webp", lossless=True, quality=100, method=6)
 entry = [["gaps/gilneas.webp", round(x0, 3), round(y0, 3), round(x1 - x0, 3), round(y1 - y0, 3)]]
 g = re.sub(r'"gaps":\[\[.*?\]\],', "", g)
 g = g.replace('"caves":', f'"gaps":{json.dumps(entry, separators=(",", ":"))},"caves":', 1)
 gpath.write_text(g, encoding="utf-8")
-print(entry, (repo / "docs/gaps/gilneas.webp").stat().st_size // 1024, "KB")
+print(entry, (repo / "source/old-map/gaps/gilneas.webp").stat().st_size // 1024, "KB")

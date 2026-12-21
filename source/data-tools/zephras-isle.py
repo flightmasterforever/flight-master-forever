@@ -1,4 +1,4 @@
-"""Zephras Isle, drawn in the sky north of the Maelstrom: docs/zephras-isle.webp, the game's own pixels, lossless.
+"""Zephras Isle, drawn in the sky north of the Maelstrom: source/old-map/zephras-isle.webp, the game's own pixels, lossless.
 
 The game's Zephras Isle map (UiMap 2521: UiMapArtTile base tiles plus its WorldMapOverlay explored-area tiles,
 4 x 3 tiles of 256 px) cut to the island: 459 x 616 pixels from (283, 26), with the cut-out the site has always used
@@ -14,7 +14,7 @@ import csv, sys
 from pathlib import Path
 from PIL import Image
 
-work = Path(sys.argv[1]); here = Path(__file__).resolve().parent; docs = here.parents[1] / "docs"
+work = Path(sys.argv[1]); here = Path(__file__).resolve().parent; docs = here.parent / "old-map"
 ART = "2031"  # UiMapArt of Zephras Isle (UiMap 2521)
 rd = lambda t: list(csv.DictReader(open(work / "db" / f"{t}.csv", encoding="utf-8")))
 blp = lambda f: Image.open(work / "f" / f"{f}.blp").convert("RGBA")

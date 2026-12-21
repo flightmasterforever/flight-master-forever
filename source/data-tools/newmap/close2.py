@@ -49,7 +49,7 @@ def lowpass(a):   # what the S=3 map can hold of this tile
 from functools import lru_cache
 @lru_cache(maxsize=64)
 def mdet(p,a,b):   # fine luminance detail of one game minimap tile (None where there is no picture)
-    mp=f'{REPO}/minimap/{p}_{a}_{b}.webp'
+    mp=f'{REPO}/../source/old-map/minimap/{p}_{a}_{b}.webp'
     if not os.path.exists(mp): return None
     m=cv2.imread(mp,cv2.IMREAD_UNCHANGED)
     if m.ndim==2: m=cv2.cvtColor(m,cv2.COLOR_GRAY2BGRA)
@@ -86,7 +86,7 @@ def qfine(p,x0,y0,w,h):
         wt=wt*o; acc+=d*wt; wac+=wt
     return acc/np.maximum(wac,1e-4)
 def mtile(p,a,b):
-    mp=f'{REPO}/minimap/{p}_{a}_{b}.webp'
+    mp=f'{REPO}/../source/old-map/minimap/{p}_{a}_{b}.webp'
     if not os.path.exists(mp): return np.zeros((N,N,4),np.uint8)
     m=cv2.imread(mp,cv2.IMREAD_UNCHANGED)
     if m.ndim==2: m=cv2.cvtColor(m,cv2.COLOR_GRAY2BGRA)
@@ -156,7 +156,7 @@ def one(job):
             FW=np.clip(dep*1.5+0.5,0,1)*(lf>-1e3)
             if FW.max()==0: FW=None
     # the minimap's own fine detail, where the game has a minimap picture
-    mp=f'{REPO}/minimap/{p}_{a}_{b}.webp'
+    mp=f'{REPO}/../source/old-map/minimap/{p}_{a}_{b}.webp'
     if os.path.exists(mp):
         m=cv2.imread(mp,cv2.IMREAD_UNCHANGED)
         if m.ndim==2: m=cv2.cvtColor(m,cv2.COLOR_GRAY2BGRA)

@@ -1,6 +1,6 @@
 """Roads for "Run to" legs: source/data-tools/roads/<E|K>.json -> "roads" in src/gdata.js.
 
-The roads were traced by hand over the game's own minimap tiles (docs/minimap, from the WoW: Forever client), one
+The roads were traced by hand over the game's own minimap tiles (source/old-map/minimap, from the WoW: Forever client), one
 polyline per stretch of road, in map units. An entry {"p": [...], "link": "..."} is a hand-made link the minimap can't
 show (the way through Blackrock Mountain); it is kept exactly as drawn.
 
@@ -39,7 +39,7 @@ def mosaic(c, u0, v0, u1, v1):
     a, (du, dv) = tile_unit(c, 0, 0)
     for col in range(int((u0 - a[0]) / du) - 1, int((u1 - a[0]) / du) + 2):
         for row in range(int((v0 - a[1]) / dv) - 1, int((v1 - a[1]) / dv) + 2):
-            f = repo / "docs/minimap" / f"{PFX[c]}_{col}_{row}.webp"
+            f = repo / "source/old-map/minimap" / f"{PFX[c]}_{col}_{row}.webp"
             if not f.exists(): continue
             (tu, tv), _ = tile_unit(c, col, row); s = int(round(du * PPU)) + 1
             im.paste(Image.open(f).convert("RGB").resize((s, s), Image.LANCZOS), (int(round((tu - u0) * PPU)), int(round((tv - v0) * PPU))))

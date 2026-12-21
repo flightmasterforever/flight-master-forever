@@ -7,7 +7,7 @@ here as the record of how each picture was made, not as a one-step build.
 1. Game data: `wdl.py` (continent height files), `adt.py` / `adt2.py` (every map tile's terrain heights, water level
    and liquid type, area ids), `heights.py` (game tile to map units), `terrain.py`.
 2. Far map, 3 pixels a map unit (`docs/tv/d_<row>_<col>.webp`, 1024-pixel tiles, lossless): `repaint.py` repaints
-   the game minimap (docs/minimap) with hill shading from the heights, coasts, lakes and rivers from the game's water,
+   the game minimap (source/old-map/minimap) with hill shading from the heights, coasts, lakes and rivers from the game's water,
    a dark sea with lit shallows; `flat.py` and `quilt.py` fill the minimap's flat filler patches and holes with
    nearby minimap detail; `islands.py` paints the few world-map islands that have no game terrain.
    `maelstrom.py` (style D: shaded funnel, foam along the spiral arms, soft green glow in the eye) and `clouds.py` make the turning Maelstrom (two layers) and the cloud layer.

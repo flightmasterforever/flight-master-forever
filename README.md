@@ -14,20 +14,16 @@ source/    everything needed to change and rebuild it
 
 ### docs/
 
-A static site, about 70 MB: no server code, no database, no build step needed to host it.
+A static site, about 490 MB (a visit loads only what it shows, about 4 to 9 MB): no server code, no database, no build step needed to host it.
 
 | File | What it is |
 |---|---|
 | `index.html` | the whole app: page, styles, game data and code in one file |
 | `version.json` | this build's stamp, written by `build.py`. Open pages check it and reload themselves when a new version is up |
-| `azeroth.webp` | the world map shown when zoomed out: the game's own pixels, lossless (`source/data-tools/world-map.py`) |
-| `azeroth-clean.jpg` | the world map without continent names, used only to build `bake/` |
-| `hires3/` | full-detail map tiles, loaded only for the part of the map in view |
-| `cities/` | capital city maps, shown when zoomed in close |
-| `zones/` | sharp close-up maps of the small zones |
-| `minimap/` | the game's own minimap terrain (land only), shown when zoomed in past the map art's detail |
-| `landmask.png`, `seamask.png`, `seatex.png`, `grain.png` | map shading |
-| `zephras-isle.webp` | Zephras Isle, drawn in the sky north of the Maelstrom |
+| `tv/` | the map: land, sea, clouds and the Maelstrom, with smaller copies (`@2`, `@4`, `@8`) for when it's zoomed out |
+| `tvm/`, `tvc/` | the map's mid and close-up tiles, one per game map tile |
+| `caves/` | caves, tunnels, Ironforge and the Undercity, shown up close |
+| `isle-baked.webp`, `zephras/` | Zephras Isle and its close-up tiles |
 | `icons/` | boat, zeppelin, dungeon, raid, coin and faction icons |
 | `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | site icons (the neutral logo, the same for both factions) |
 | `logo-alliance.svg`, `logo-horde.svg` | the header logo for each faction (blue pin and gold wing / red pin and iron wing) |
@@ -46,6 +42,7 @@ A static site, about 70 MB: no server code, no database, no build step needed to
 | `test/` | the route and UI tests |
 | `brand/` | the favicon and faction logo sources (and the earlier S-curve design), and `og-image.py`, which makes the link preview picture |
 | `data-tools/` | the script and intermediate files used to turn wago.tools exports into flight data (reference) |
+| `old-map/` | map art the site no longer draws, kept because some of the scripts in `data-tools/` read it |
 | `LICENSES/OpenMap-MIT.txt` | OpenMap's license, for the dock, sailing-path and entrance positions |
 
 ## Hosting
