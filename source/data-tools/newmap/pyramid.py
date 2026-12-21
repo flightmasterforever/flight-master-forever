@@ -12,7 +12,7 @@ from PIL import Image
 
 DOCS = pathlib.Path(__file__).resolve().parents[3] / "docs"
 # picture (glob, under docs/) -> how many halvings to make
-SETS = {"tv/d_*.webp": 3, "tv/maelstrom1.webp": 4, "tv/maelstrom2.webp": 3, "tv/clouds.webp": 2, "isle-baked.webp": 3}
+SETS = {"tv/d_*.webp": 3, "tv/maelstrom1.webp": 4, "tv/maelstrom2.webp": 3, "tv/clouds.webp": 2, "tv/sea.webp": 2, "isle-baked.webp": 3}
 
 def main():
     n = 0
