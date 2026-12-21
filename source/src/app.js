@@ -217,7 +217,7 @@ const setVB=()=>{clampVB();applyVB(mapBox());artMove()};
 let live=null;
 const mapBox=()=>live?live.r:screenBox();
 let redrawT=0;
-const liveStart=()=>{hideTip();clearTimeout(redrawT);if(!live){live={vb:{...vb},r:screenBox()};svg.classList.add("moving")}};
+const liveStart=()=>{hideTip();clearTimeout(redrawT);if(!live){const r=screenBox();live={vb:{...vb},r,k0:fitBox(vb,r).k};svg.classList.add("moving")}};
 const liveShow=()=>{if(live&&!live.raf)live.raf=requestAnimationFrame(liveFrame)};/* at most once a frame (two fingers send two moves) */
 const liveFrame=()=>{if(!live)return;live.raf=0;clampVB();const r=live.r,a=fitBox(live.vb,r),b=fitBox(vb,r);
   // the svg's corner sits OX, OY off screen; S and (tx,ty) move what was drawn to where the new view wants it
@@ -226,7 +226,10 @@ const liveFrame=()=>{if(!live)return;live.raf=0;clampVB();const r=live.r,a=fitBo
   // (dragged past the margin, or zoomed out) is the real view set (no full redraw), at most a few times a second
   const gap=Math.max((tx-OX)/r.width,(ty-OY)/r.height,(r.width+OX-tx-(r.width+2*OX)*S)/r.width,(r.height+OY-ty-(r.height+2*OY)*S)/r.height);
   const now=performance.now();artMove();
-  if(now-(live.ta||0)>150){live.ta=now;artSync(artList(vb,fitBox(vb,r).k),true)}
+  // while zooming out, only the base map is added for the edges coming into view: the finer tiles of every zoom passed
+  // through on the way out (well over a hundred) would each be fetched, decoded and faded in, only to be dropped
+  // when the gesture ends. The finer tiles already on screen stay, and the right ones for where the zoom stops load then
+  if(now-(live.ta||0)>150){live.ta=now;const k=fitBox(vb,r).k;let A=artList(vb,k);if(k>live.k0*1.02)A=A.filter(a=>!a.sh&&ART_COARSE.test(a.src));artSync(A,true)}
   if(gap>.04&&now-(live.t||0)>200){
     live.t=now;live.vb={...vb};applyVB(r);svg.style.transform="";return}
   svg.style.transform=`translate3d(${tx}px,${ty}px,0) scale3d(${S},${S},1)`};/* 3D: kept on the graphics chip as one picture */
@@ -338,6 +341,33 @@ function linePts(d,st,box){const t=d.match(/[MLCQ]|-?\d*\.?\d+(?:e[-+]?\d+)?/g)|
         else{px=r*r*P[0][0]+2*r*q*P[1][0]+q*q*P[2][0];py=r*r*P[0][1]+2*r*q*P[1][1]+q*q*P[2][1]}
         line(px,py)}}}
   return out}
+// a dashed line's path cut to the part near box (M, L, C and Q, as legD and sailD write them). The browser dashes
+// a whole path every time it paints it, however little of it is on screen: right in close a boat route thousands of
+// map units long is hundreds of thousands of tiny dashes, and zooming out from there stalled the map for most of a
+// second as they were painted again and again. Long curves are traced as short straight pieces first
+function cutD(d,box){const t=d.match(/[MLCQ]|-?\d*\.?\d+(?:e[-+]?\d+)?/g)||[];let i=0,c="M",x=0,y=0,o="",pen=false;
+  const x0=box.x,y0=box.y,x1=box.x+box.w,y1=box.y+box.h,big=Math.max(box.w,box.h)/8,f=v=>+v.toFixed(2);
+  const seg=(ax,ay,bx,by)=>{let u0=0,u1=1;const dx=bx-ax,dy=by-ay;/* Liang-Barsky clip of one straight piece */
+    for(const [p,q] of [[-dx,ax-x0],[dx,x1-ax],[-dy,ay-y0],[dy,y1-ay]]){if(!p){if(q<0)return pen=false;continue}const r=q/p;
+      if(p<0){if(r>u1)return pen=false;if(r>u0)u0=r}else{if(r<u0)return pen=false;if(r<u1)u1=r}}
+    if(!pen||u0>0)o+=`M${f(ax+u0*dx)},${f(ay+u0*dy)}`;o+=`L${f(ax+u1*dx)},${f(ay+u1*dy)}`;pen=u1>=1};
+  while(i<t.length){if(/[MLCQ]/.test(t[i]))c=t[i++];const v=[];const nv=c=="C"?6:c=="Q"?4:2;for(let j=0;j<nv;j++)v.push(+t[i++]);
+    if(v.some(isNaN))break;
+    if(c=="M"){x=v[0];y=v[1];pen=false;continue}
+    const P=[[x,y]];for(let j=0;j<nv;j+=2)P.push([v[j],v[j+1]]);const [ex,ey]=P[P.length-1];
+    const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]);
+    if(Math.max(...xs)<x0||Math.min(...xs)>x1||Math.max(...ys)<y0||Math.min(...ys)>y1){pen=false}
+    else if(c=="L")seg(x,y,ex,ey);
+    else{let poly=0;for(let j=1;j<P.length;j++)poly+=Math.hypot(P[j][0]-P[j-1][0],P[j][1]-P[j-1][1]);
+      const inside=Math.min(...xs)>=x0&&Math.max(...xs)<=x1&&Math.min(...ys)>=y0&&Math.max(...ys)<=y1;
+      if(inside||poly<big){if(!pen)o+=`M${x},${y}`;o+=c+v.join(" ").replace(/(\S+) (\S+)/g,"$1,$2");pen=true}
+      else{const n=Math.min(256,Math.max(8,Math.ceil(poly/big*4)));let px=x,py=y;
+        for(let u=1;u<=n;u++){const q=u/n,r=1-q;let qx,qy;
+          if(c=="C"){qx=r*r*r*P[0][0]+3*r*r*q*P[1][0]+3*r*q*q*P[2][0]+q*q*q*P[3][0];qy=r*r*r*P[0][1]+3*r*r*q*P[1][1]+3*r*q*q*P[2][1]+q*q*q*P[3][1]}
+          else{qx=r*r*P[0][0]+2*r*q*P[1][0]+q*q*P[2][0];qy=r*r*P[0][1]+2*r*q*P[1][1]+q*q*P[2][1]}
+          seg(px,py,qx,qy);px=qx;py=qy}}}
+    x=ex;y=ey}
+  return o}
 function declutter(k){
   const placed=[],hit=b=>placed.some(p=>b.x<p.x+p.w&&b.x+b.w>p.x&&b.y<p.y+p.h&&b.y+b.h>p.y);
   // every marker on the map is in the way too
@@ -378,6 +408,14 @@ const artMove=()=>{if(!artF)return;const o=viewO(vb,mapBox()),S=artF.k/o.k;
 // layers bottom to top, by file: a picture keeps its place in the stack however many others come and go (a change of
 // stacking would repaint the whole layer)
 const ART_Z=["tv/d","tv/mael","tv/clouds","tvm","tvc","caves","isle","zephras"];
+// the big pictures (px pixels wide) also come as copies of a half, a quarter ... (lv of them, name@2.webp ...:
+// source/data-tools/newmap/pyramid.py). Each is shown from the smallest copy that still has at least as many pixels
+// as the screen gives it, like a map library's zoom levels: the browser then never has to decode a 1024-pixel tile
+// (or the 3072-pixel Maelstrom) again just to draw it a couple of hundred pixels wide after a zoom out
+const artSrc=(a,k)=>{if(!a.lv)return a.src;const need=a.w/k*(window.devicePixelRatio||1);let d=1;
+  while(d<2**a.lv&&a.px/(d*2)>=need)d*=2;return d>1?a.src.replace(/\.webp$/,`@${d}.webp`):a.src};
+const artDiv=src=>{const m=/@(\d+)\.webp$/.exec(src);return m?+m[1]:1};
+const ART_COARSE=/^(tv\/|isle-baked)/;
 const artZ=a=>ART_Z.findIndex(p=>a.src.startsWith(p));
 function artSync(A,moving){const o=viewO(vb,mapBox());
   if(!moving&&(!artF||Math.abs(artF.k/o.k-1)>1e-9)){artF=o;for(const [key,el] of artEls)artPlace(el,el._a)}
@@ -386,12 +424,21 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
       if(a.sh)art.appendChild(el);
       // a new picture goes in only once decoded (so drawing it never waits on decoding), then fades in over the
       // ones under it, as OpenMap's do, instead of popping in
-      else{el.alt="";el.draggable=false;el.src=a.src;el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
+      // (tiles that come in at the edges while the map is moving just appear: a fade for each, mid-gesture, cost
+      // the map several frames a zoom)
+      else{el.alt="";el.draggable=false;el.src=el._want=artSrc(a,o.k);el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
+          if(live){el.style.opacity=el._a.op;return}
           el.style.willChange="opacity";el.style.transition="opacity .25s";requestAnimationFrame(()=>{el.style.opacity=el._a.op;
             setTimeout(()=>{el.style.transition="";el.style.willChange=""},300)})};
         art.appendChild(el);el.decode().then(show,show)}
       artEls.set(key,el)}
-    else if(!moving){el._a=a;artPlace(el,a);if(!a.sh&&!el.style.transition)el.style.opacity=a.op}}
+    else if(!moving){el._a=a;artPlace(el,a);if(!a.sh&&!el.style.transition)el.style.opacity=a.op}
+}
+  // a picture another copy now fits better (each one still up, on screen or just off it): the old copy stays up until
+  // the new one is decoded, then is swapped. Mid-gesture, only to a smaller copy: the bigger ones come once the map stops
+  for(const el of artEls.values()){if(el._a.sh||!el._want)continue;const want=artSrc(el._a,o.k);
+    if(want!==el._want&&(!moving||artDiv(want)>artDiv(el._want))){el._want=want;
+      const im=new Image();im.src=want;im.decode().then(()=>{if(el._want===want&&el.isConnected)el.src=want},()=>{if(el._want===want)el._want=el.getAttribute("src")})}}
   // pictures off the view are let go only once well away from it (not on every small pan)
   if(!moving){warm();const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)){el.remove();artEls.delete(key)}}
   artMove()}
@@ -403,9 +450,9 @@ const WARM_KB=3000,WARM_SZ={tv:600,tvm:50,tvc:170,zephras:130,caves:130};
 let warmT=0;const warmed=new Set();
 function warm(){clearTimeout(warmT);warmT=setTimeout(()=>{if(live)return;if(document.readyState!="complete"){addEventListener("load",warm,{once:true});return}
     const c=navigator.connection;if(c&&(c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||"")))return;
-    const k=fitBox(vb,mapBox()).k,cx=vb.x+vb.w/2,cy=vb.y+vb.h/2,have=new Set([...artEls.values()].map(e=>e._a.src));
+    const k=fitBox(vb,mapBox()).k,cx=vb.x+vb.w/2,cy=vb.y+vb.h/2,have=new Set([...artEls.values()].map(e=>e._want||e._a.src));
     const deeper=(window.devicePixelRatio||1)/k<12;/* at minimap level already: nothing finer to fetch, all of it goes to pans */
-    const want=[...artList(vb,k,1),...(deeper?artList(vb,k/2.5,.5):[])].filter(a=>a.src&&!have.has(a.src)&&!warmed.has(a.src));
+    const want=[...artList(vb,k,1).map(a=>({...a,src:artSrc(a,k)})),...(deeper?artList(vb,k/2.5,.5).map(a=>({...a,src:artSrc(a,k/2.5)})):[])].filter(a=>a.src&&!have.has(a.src)&&!warmed.has(a.src));
     const d=a=>Math.hypot(a.x+a.w/2-cx,a.y+a.h/2-cy);want.sort((a,b)=>d(a)-d(b));let kb=0;
     for(const a of want){if(warmed.has(a.src))continue;const sz=WARM_SZ[a.src.split("/")[0]]||500;if(kb+sz>WARM_KB)break;kb+=sz;
       warmed.add(a.src);const im=new Image();im.fetchPriority="low";im.src=a.src}},700)}
@@ -417,11 +464,11 @@ function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+
   // real coasts, lakes and rivers from its water, a dark sea with lit shallows) into 1024-pixel tiles at 3 pixels a
   // map unit, lossless (source/data-tools/newmap/)
   {const U=1024/3;for(let r=0;r*U<MH;r++)for(let c=0;c*U<MW;c++){const w=Math.min(U,MW-c*U),h=Math.min(U,MH-r*U);
-    if(inV(c*U,r*U,w,h))A.push({src:`tv/d_${r}_${c}.webp`,x:c*U,y:r*U,w:w+0.4,h:h+0.4,op:1})}}
+    if(inV(c*U,r*U,w,h))A.push({src:`tv/d_${r}_${c}.webp`,x:c*U,y:r*U,w:w+0.4,h:h+0.4,op:1,px:1024*(w+0.4)/U,lv:3})}}
   // the Maelstrom turns (two layers spinning at different speeds, by CSS) and, zoomed out, clouds drift over the sea
-  {const MX=1491,MY=1020;if(inV(MX-260,MY-260,520,520)){A.push({src:"tv/maelstrom1.webp",x:MX-260,y:MY-260,w:520,h:520,op:1});
-    A.push({src:"tv/maelstrom2.webp",x:MX-130,y:MY-130,w:260,h:260,op:.9})}}
-  {const cop=Math.max(0,Math.min(.32,(k-0.9)/2.5));if(cop>0.02)A.push({src:"tv/clouds.webp",x:-60,y:-40,w:MW+120,h:MH+80,op:cop})}
+  {const MX=1491,MY=1020;if(inV(MX-260,MY-260,520,520)){A.push({src:"tv/maelstrom1.webp",x:MX-260,y:MY-260,w:520,h:520,op:1,px:3072,lv:4});
+    A.push({src:"tv/maelstrom2.webp",x:MX-130,y:MY-130,w:260,h:260,op:.9,px:1536,lv:3})}}
+  {const cop=Math.max(0,Math.min(.32,(k-0.9)/2.5));if(cop>0.02)A.push({src:"tv/clouds.webp",x:-60,y:-40,w:MW+120,h:MH+80,op:cop,px:1503,lv:2})}
   // closer in, one tile per game map tile: a 256-pixel one, then the game's own 512-pixel minimap tile toned to the
   // repainted map, with the game's shorelines, piers, bridges and ships drawn in (lossless); only tiles on screen load
   const mq=(window.devicePixelRatio||1)/k,mop=mq>9?Math.min(1,(mq-9)/3):0;
@@ -440,7 +487,7 @@ function artList(v,k,more=0){const A=[];const inV=(x,y,w,h)=>{const m=k,mx=OX*m+
     if(op>0.01)A.push({src:t[0],x:t[1],y:t[2],w:t[3],h:t[4],op})}
   // Zephras Isle floats in Skywall (the plane of air); Blizzard gives it no place on Azeroth, so it is drawn in the open sky north of the Maelstrom, at true scale
   // (from its own game minimap; its halo and drop shadow are baked into the picture: source/data-tools/newmap/islebake2.py)
-  if(G.isle){const [ix,iy,iw,ih]=G.isle;A.push({src:"isle-baked.webp",x:ix-.3*iw,y:iy-.3*ih,w:1.6*iw,h:1.7*ih,op:1})}
+  if(G.isle){const [ix,iy,iw,ih]=G.isle;A.push({src:"isle-baked.webp",x:ix-.3*iw,y:iy-.3*ih,w:1.6*iw,h:1.7*ih,op:1,px:2194,lv:3})}
   // and its own minimap over it, at the same zoom as the continents' (the island has a minimap of its own, Map 2991)
   if(mop>0&&G.isleMini)for(const t of G.isleMini)if(inV(t[1],t[2],t[3],t[4]))A.push({src:t[0],x:t[1],y:t[2],w:t[3]+0.2,h:t[4]+0.2,op:mop});
   return A}
@@ -462,16 +509,19 @@ function draw(){
       s+=`<text class="lb" data-p="4" x="${l[1]}" y="${l[2]}" font-size="${8.5*k}" fill="#e2d9c2" opacity=".78">${esc(l[0])}</text>`}
     s+=`</g>`}
   const dim=route?.35:1;
+  // dashed lines are drawn only near the view (two screens each way, so a drag or a zoom out still has them): see cutD
+  const CB={x:vb.x-2*vb.w,y:vb.y-2*vb.h,w:5*vb.w,h:5*vb.h};
   s+=`<g stroke-linecap="round">`;
   for(const [a,b] of lines){if(!fly(a)||!fly(b))continue;const nw=N[a].isNew||N[b].isNew;
-    s+=`<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}" stroke="${nw?"#ffcf4a":"#1d1408"}" stroke-opacity="${(nw?.95:.6)*dim}" stroke-width="${(nw?1.8:1.3)*k}"${N[a].druid||N[b].druid?` stroke-dasharray="${2*k} ${4*k}"`:""}/>`}
+    if(N[a].druid||N[b].druid){const d=cutD(`M${N[a].x},${N[a].y}L${N[b].x},${N[b].y}`,CB);if(d)s+=`<path d="${d}" stroke="${nw?"#ffcf4a":"#1d1408"}" stroke-opacity="${(nw?.95:.6)*dim}" stroke-width="${(nw?1.8:1.3)*k}" stroke-dasharray="${2*k} ${4*k}"/>`;continue}
+    s+=`<line x1="${N[a].x}" y1="${N[a].y}" x2="${N[b].x}" y2="${N[b].y}" stroke="${nw?"#ffcf4a":"#1d1408"}" stroke-opacity="${(nw?.95:.6)*dim}" stroke-width="${(nw?1.8:1.3)*k}"/>`}
   {const seen=new Set();for(const t of TR){if(!tUse(t)||seen.has(t[1]))continue;seen.add(t[1]);
-    const d=t[0]=="Tram"?`M${N[2].x},${N[2].y}L${N[6].x},${N[6].y}`:sailD(t[1]);if(!d)continue;
+    const d=t[0]=="Tram"?`M${N[2].x},${N[2].y}L${N[6].x},${N[6].y}`:cutD(sailD(t[1]),CB);if(!d)continue;
     s+=`<path d="${d}" fill="none" stroke="${NEWR.has(t[1])?"#ffcf4a":"#f3ead7"}" stroke-opacity="${.85*dim}" stroke-width="${1.5*k}" stroke-dasharray="${1.5*k} ${4*k}"/>`}}
-  for(const [a,b] of G.walks){if(!vis(a)||!vis(b))continue;s+=`<path fill="none" d="${legD({a,b,kind:"walk"})}" stroke="#f3ead7" stroke-opacity="${.6*dim}" stroke-width="${1.1*k}" stroke-dasharray="${1*k} ${3*k}"/>`}
+  for(const [a,b] of G.walks){if(!vis(a)||!vis(b))continue;const d=cutD(legD({a,b,kind:"walk"}),CB);if(d)s+=`<path fill="none" d="${d}" stroke="#f3ead7" stroke-opacity="${.6*dim}" stroke-width="${1.1*k}" stroke-dasharray="${1*k} ${3*k}"/>`}
   s+=`</g>`;
   if(route&&route.legs.length){s+=`<g fill="none" stroke-linecap="round" stroke-linejoin="round">`;
-    for(const l of route.legs){const d=legD(l);const tele=l.kind=="tele";const dash=l.kind=="fly"?[14*k,4*k]:[6*k,6*k];
+    for(const l of route.legs){const d=cutD(legD(l),CB);if(!d)continue;const tele=l.kind=="tele";const dash=l.kind=="fly"?[14*k,4*k]:[6*k,6*k];
       s+=`<path d="${d}" stroke="#1b1208" stroke-width="${8*k}" stroke-opacity="${tele?.35:.7}"/><path class="rline" d="${d}" stroke="${tele?"#b98cff":l.kind=="walk"?"#e8413a":"var(--route)"}" stroke-width="${4*k}" stroke-dasharray="${dash.join(" ")}" style="--dash:${-(dash[0]+dash[1])}px;animation-duration:${(dash[0]+dash[1])/k/DASH_PX_S}s"/>`}
     s+=`</g>`}
   // the game's own boat and zeppelin icons at each dock and tower; bigger for the ones this route uses
