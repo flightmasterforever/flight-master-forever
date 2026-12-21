@@ -1,4 +1,4 @@
-"""The world map shown when zoomed out: docs/azeroth.webp, the game's own pixels with no compression loss.
+"""The world map shown when zoomed out: source/old-map/azeroth.webp, the game's own pixels with no compression loss.
 
 The game draws its world map (interface/worldmap/world/world1-12.blp, 4 x 3 tiles of 256 px) cropped to 1002x668.
 This pastes the tiles together, crops, and saves a lossless WebP, so the picture on the site is exactly the game's.
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from PIL import Image
 
-work = Path(sys.argv[1]); docs = Path(__file__).resolve().parents[2] / "docs"
+work = Path(sys.argv[1]); docs = Path(__file__).resolve().parents[1] / "old-map"
 im = Image.new("RGB", (1024, 768))
 for i in range(12):
     im.paste(Image.open(work / f"world{i + 1}.blp").convert("RGB"), ((i % 4) * 256, (i // 4) * 256))

@@ -6,7 +6,7 @@ D='/tmp/mock'
 if not os.path.exists(D+'/heights-orig.npy'): os.rename(D+'/heights.npy',D+'/heights-orig.npy')
 Hc=np.load(D+'/heights-orig.npy'); H,W=Hc.shape
 m=cv2.imread(D+'/mini.png',cv2.IMREAD_UNCHANGED)[...,3]; hi=cv2.imread(D+'/hires.png',cv2.IMREAD_UNCHANGED)[...,3]
-lm=np.array(Image.open('/home/user/repo/docs/landmask.png'))[...,3]
+lm=np.array(Image.open('/home/user/repo/source/old-map/landmask.png'))[...,3]
 lm=cv2.GaussianBlur(cv2.resize(lm,(W,H),interpolation=cv2.INTER_CUBIC).astype(np.float32)/255,(0,0),6)
 def fbm(cells,seed,octs=5):
     r=np.random.default_rng(seed); out=np.zeros((H,W),np.float32); a=1;t=0

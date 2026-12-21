@@ -1,6 +1,6 @@
-"""Sharp close-up art for the small zones: docs/zones/<slug>.webp, listed in src/gdata.js as "zart".
+"""Sharp close-up art for the small zones: source/old-map/zones/<slug>.webp, listed in src/gdata.js as "zart".
 
-The detailed zone art (docs/hires3) is one picture per continent at about 3.5 pixels per map unit, so small zones
+The detailed zone art (source/old-map/hires3) is one picture per continent at about 3.5 pixels per map unit, so small zones
 (Searing Gorge is 150 units wide) are squeezed to half the detail the game's own zone maps have, and their place
 names end up a few pixels tall. This rebuilds each zone's map the way the game draws it (base tiles plus the
 explored-area overlays), color-matches it to hires3, keeps only the part hires3 takes from that zone (neighboring
@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 work = Path(sys.argv[1]); repo = Path(__file__).resolve().parents[2]
-docs = repo / "docs"; gpath = repo / "source/src/gdata.js"
+docs = repo / "source" / "old-map"; gpath = repo / "source/src/gdata.js"
 g = gpath.read_text(encoding="utf-8")
 zones = json.loads(re.search(r'"zones":(\[\[.*?\]\])', g).group(1))
 hires = json.loads(re.search(r'"hires3":(\[\[.*?\]\])', g).group(1))

@@ -1,8 +1,8 @@
-"""Minimap-level close-up tiles: docs/minimap/<e|k>_<col>_<row>.webp, listed in src/gdata.js as "mini".
+"""Minimap-level close-up tiles: source/old-map/minimap/<e|k>_<col>_<row>.webp, listed in src/gdata.js as "mini".
 
 Past the point where the world map art runs out of detail, the app fades over to the game's own minimap
 terrain (512x512 pixels for each 533 1/3-yard map tile, about 14 pixels a map unit, 4x the world map art).
-Only land is kept: each tile takes its see-through parts from the world map art (docs/hires3, which is see-through
+Only land is kept: each tile takes its see-through parts from the world map art (source/old-map/hires3, which is see-through
 over open sea), so the sea stays the map's own sea, and tiles with no land at all (open sea, the flat placeholder
 tiles some sea spots have) are left out.
 Out-of-bounds patches are hidden too: in places (mountain walls between zones, some coasts) the game's minimap has
@@ -25,7 +25,7 @@ import numpy as np
 import collections
 
 work = Path(sys.argv[1]); repo = Path(__file__).resolve().parents[2]
-out = repo / "docs" / "minimap"; out.mkdir(exist_ok=True)
+out = repo / "source" / "old-map" / "minimap"; out.mkdir(exist_ok=True)
 gpath = repo / "source/src/gdata.js"; g = gpath.read_text(encoding="utf-8")
 cont = json.loads(re.search(r'"cont":(\{.*?\}),"W"', g).group(1))
 hires = json.loads(re.search(r'"hires3":(\[\[.*?\]\])', g).group(1))
@@ -49,7 +49,7 @@ def land(pre):
     x0, y0 = min(t[1] for t in ts), min(t[2] for t in ts)
     w = round((max(t[1] + t[3] for t in ts) - x0) * P) + 4; h = round((max(t[2] + t[4] for t in ts) - y0) * P) + 4
     c = Image.new("L", (w, h))
-    for t in ts: c.paste(Image.open(repo / "docs" / t[0]).getchannel("A"), (round((t[1] - x0) * P), round((t[2] - y0) * P)))
+    for t in ts: c.paste(Image.open(repo / "source" / "old-map" / t[0]).getchannel("A"), (round((t[1] - x0) * P), round((t[2] - y0) * P)))
     return c, x0, y0
 lands = {"K": land("k"), "E": land("e")}
 
@@ -151,7 +151,7 @@ def tile(line):
     if an.max() < 8: return "sea"
     f = f"minimap/{c.lower()}_{col}_{row}.webp"
     if an.min() < 250: im.putalpha(a)
-    im.save(repo / "docs" / f, "webp", **LOSSLESS)
+    im.save(repo / "source" / "old-map" / f, "webp", **LOSSLESS)
     return [f, round(ux0, 3), round(uy0, 3), round(ux1 - ux0, 3), round(uy1 - uy0, 3)]
 
 if __name__ == "__main__":

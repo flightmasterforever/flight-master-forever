@@ -417,6 +417,14 @@ const artSrc=(a,k)=>{if(!a.lv)return a.src;const need=a.w/k*(window.devicePixelR
 const artDiv=src=>{const m=/@(\d+)\.webp$/.exec(src);return m?+m[1]:1};
 const ART_COARSE=/^(tv\/|isle-baked)/;
 const artZ=a=>ART_Z.findIndex(p=>a.src.startsWith(p));
+// while the page opens, every land tile first shows its smallest copy (all 54 together are about 630 KB) and swaps to the
+// one that fits the screen as soon as that has loaded, so a slow connection shows the whole map in a few seconds instead
+// of tile by tile. Land on screen is fetched first; the Maelstrom, the clouds and what's off screen wait their turn
+let opening=true;
+const artPrio=a=>a.x+a.w<vb.x||a.x>vb.x+vb.w||a.y+a.h<vb.y||a.y>vb.y+vb.h||/^tv\/(mael|clouds)/.test(a.src)?"low":a.src.startsWith("tv/d")?"high":"auto";
+// swap a picture to another of its copies: the one up stays until the new one is decoded
+const artSwap=(el,want)=>{el._want=want;const im=new Image();if(opening)im.fetchPriority=artPrio(el._a);im.src=want;
+  im.decode().then(()=>{if(el._want===want&&el.isConnected)el.src=want},()=>{if(el._want===want)el._want=el.getAttribute("src")})};
 function artSync(A,moving){const o=viewO(vb,mapBox());
   if(!moving&&(!artF||Math.abs(artF.k/o.k-1)>1e-9)){artF=o;for(const [key,el] of artEls)artPlace(el,el._a)}
   const keep=new Set();for(const a of A){const key=a.sh?"sh"+a.rx:a.src+"@"+a.x+","+a.y;keep.add(key);let el=artEls.get(key);
@@ -426,19 +434,21 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
       // ones under it, as OpenMap's do, instead of popping in
       // (tiles that come in at the edges while the map is moving just appear: a fade for each, mid-gesture, cost
       // the map several frames a zoom)
-      else{el.alt="";el.draggable=false;el.src=el._want=artSrc(a,o.k);el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
+      else{el.alt="";el.draggable=false;const fit=artSrc(a,o.k),small=opening&&a.src.startsWith("tv/d")&&artDiv(fit)<2**a.lv;
+        if(opening)el.fetchPriority=artPrio(a);
+        el._small=small;el.src=el._want=small?a.src.replace(/\.webp$/,`@${2**a.lv}.webp`):fit;el.style.opacity=0;const show=()=>{if(!el.isConnected)return;
           if(live){el.style.opacity=el._a.op;return}
           el.style.willChange="opacity";el.style.transition="opacity .25s";requestAnimationFrame(()=>{el.style.opacity=el._a.op;
             setTimeout(()=>{el.style.transition="";el.style.willChange=""},300)})};
-        art.appendChild(el);el.decode().then(show,show)}
+        art.appendChild(el);el.decode().then(show,show).then(()=>{if(!el._small)return;el._small=false;
+          if(el.isConnected){const want=artSrc(el._a,viewO(vb,mapBox()).k);if(want!==el._want)artSwap(el,want)}})}
       artEls.set(key,el)}
     else if(!moving){el._a=a;artPlace(el,a);if(!a.sh&&!el.style.transition)el.style.opacity=a.op}
 }
   // a picture another copy now fits better (each one still up, on screen or just off it): the old copy stays up until
   // the new one is decoded, then is swapped. Mid-gesture, only to a smaller copy: the bigger ones come once the map stops
-  for(const el of artEls.values()){if(el._a.sh||!el._want)continue;const want=artSrc(el._a,o.k);
-    if(want!==el._want&&(!moving||artDiv(want)>artDiv(el._want))){el._want=want;
-      const im=new Image();im.src=want;im.decode().then(()=>{if(el._want===want&&el.isConnected)el.src=want},()=>{if(el._want===want)el._want=el.getAttribute("src")})}}
+  for(const el of artEls.values()){if(el._a.sh||!el._want||el._small)continue;const want=artSrc(el._a,o.k);
+    if(want!==el._want&&(!moving||artDiv(want)>artDiv(el._want)))artSwap(el,want)}
   // pictures off the view are let go only once well away from it (not on every small pan)
   if(!moving){warm();const far=artKeys(artList(vb,o.k,1));for(const [key,el] of artEls)if(!keep.has(key)&&!far.has(key)){el.remove();artEls.delete(key)}}
   artMove()}
@@ -449,6 +459,8 @@ function artSync(A,moving){const o=viewO(vb,mapBox());
 const WARM_KB=3000,WARM_SZ={tv:600,tvm:50,tvc:170,zephras:130,caves:130};
 let warmT=0;const warmed=new Set();
 function warm(){clearTimeout(warmT);warmT=setTimeout(()=>{if(live)return;if(document.readyState!="complete"){addEventListener("load",warm,{once:true});return}
+    // (the sharp copies of the opening view come first)
+    if(opening&&[...artEls.values()].some(e=>e._want&&(e._small||e._want!==e.getAttribute("src")))){warm();return}opening=false;
     const c=navigator.connection;if(c&&(c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||"")))return;
     const k=fitBox(vb,mapBox()).k,cx=vb.x+vb.w/2,cy=vb.y+vb.h/2,have=new Set([...artEls.values()].map(e=>e._want||e._a.src));
     const deeper=(window.devicePixelRatio||1)/k<12;/* at minimap level already: nothing finer to fetch, all of it goes to pans */

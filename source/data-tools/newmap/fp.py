@@ -31,7 +31,7 @@ if __name__=='__main__':
     for wid,tiles in ((107922,None),(114117,None)):
         for r in [r for r in S if r['id']==wid]:
             col=r['pos'][0]/TS; row=r['pos'][2]/TS; tile=(r['p'],int(col),int(row))
-            mm=cv2.imread(f'/home/user/repo/docs/minimap/{tile[0]}_{tile[1]}_{tile[2]}.webp',cv2.IMREAD_UNCHANGED)
+            mm=cv2.imread(f'/home/user/repo/source/old-map/minimap/{tile[0]}_{tile[1]}_{tile[2]}.webp',cv2.IMREAD_UNCHANGED)
             if mm is None: print('no mini',tile); continue
             mm=cv2.resize(mm[...,:3],(512,512)); L=cv2.cvtColor(mm,cv2.COLOR_BGR2LAB)[...,0].astype(np.float32)
             sc=[]

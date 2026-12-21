@@ -4,12 +4,12 @@
 //
 // Close in, the map is the clean parchment toned a little warmer, with a land tint, paper grain and a sea texture
 // blended over it. Drawing those filters, masks and blends live is slow on phones (Safari's engine above all), so
-// this renders exactly that stack once, in Chromium, into 512x512-unit tiles: docs/bake/near_<row>_<col>.webp at
-// 2 pixels a unit, and docs/bake/deep_<row>_<col>.webp at 3 pixels a unit with the finer sea texture that shows when
+// this renders exactly that stack once, in Chromium, into 512x512-unit tiles: source/old-map/bake/near_<row>_<col>.webp at
+// 2 pixels a unit, and source/old-map/bake/deep_<row>_<col>.webp at 3 pixels a unit with the finer sea texture that shows when
 // zoomed right in. The app draws them in place of the live layers, fading in as you zoom as those did; the detailed
 // zone art (hires3) and city maps still go on top, unchanged. Writes PNGs; convert with to-webp below.
 const {chromium}=require("playwright");const fs=require("fs"),path=require("path");
-const docs=path.resolve(__dirname,"../../docs"),out=path.join(docs,"bake");
+const docs=path.resolve(__dirname,"../old-map"),out=path.join(docs,"bake");
 const g=fs.readFileSync(path.resolve(__dirname,"../src/gdata.js"),"utf8");
 const MW=+g.match(/"W":(\d+)/)[1],MH=+g.match(/"H":(\d+)/)[1];
 const T=512;
@@ -30,4 +30,4 @@ const deep=near+`<rect width="${MW}" height="${MH}" fill="url(#seaP2)" mask="url
       fs.writeFileSync(path.join(out,`${name}_${r}_${c}.png`),await p.screenshot({omitBackground:true}));n++}
     await p.close()}
   fs.unlinkSync(tmp);await b.close();console.log("tiles",n)})();
-// to-webp (Python, Pillow): for f in docs/bake/*.png: Image.open(f).save(f[:-4]+".webp","WEBP",lossless=True,quality=100,method=6)
+// to-webp (Python, Pillow): for f in source/old-map/bake/*.png: Image.open(f).save(f[:-4]+".webp","WEBP",lossless=True,quality=100,method=6)

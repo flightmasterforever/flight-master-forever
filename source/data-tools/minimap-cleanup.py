@@ -1,4 +1,4 @@
-"""Second pass over the minimap close-up tiles (docs/minimap, made by minimap.py): hide the game's black sea, and
+"""Second pass over the minimap close-up tiles (source/old-map/minimap, made by minimap.py): hide the game's black sea, and
 blocks of unfinished terrain picked out by hand.
 
 The game's minimap draws water as near-black. Over open sea minimap.py already leaves the tiles see-through (the
@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 repo = Path(__file__).resolve().parents[2]
-mdir = repo / "docs" / "minimap"
+mdir = repo / "source" / "old-map" / "minimap"
 S = 64            # working pixels per tile (8 game pixels each, ~8 yards)
 DARK = 40         # brightest channel below this (smoothed) counts as water
 NARROW = 3        # joins narrower than 2*NARROW+1 working pixels (~60 yards) are cut

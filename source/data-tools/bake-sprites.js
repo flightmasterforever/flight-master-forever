@@ -21,5 +21,5 @@ const [ix,iy,iw,ih]=JSON.parse(g.match(/"isle":(\[[^\]]*\])/)[1]);
   await shot(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${bx} ${by} ${bw} ${bh}"><defs><filter id="isleSh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="${ih*.06}" stdDeviation="${ih*.035}" flood-color="#0d1a2a" flood-opacity=".55"/></filter>
     <radialGradient id="isleGlow"><stop offset="0" stop-color="#eef6ff" stop-opacity=".45"/><stop offset="1" stop-color="#eef6ff" stop-opacity="0"/></radialGradient></defs>
     <ellipse cx="${ix+iw/2}" cy="${iy+ih*.55}" rx="${iw*.78}" ry="${ih*.62}" fill="url(#isleGlow)"/>
-    <image href="zephras-isle.webp" x="${ix}" y="${iy}" width="${iw}" height="${ih}" preserveAspectRatio="none" filter="url(#isleSh)"/></svg>`,W,H,"isle-baked.png");
+    <image href="../source/old-map/zephras-isle.webp" x="${ix}" y="${iy}" width="${iw}" height="${ih}" preserveAspectRatio="none" filter="url(#isleSh)"/></svg>`,W,H,"isle-baked.png");
   fs.unlinkSync(tmp);await b.close();console.log("isle box",[bx,by,bw,bh].map(v=>+v.toFixed(2)).join(","))})();

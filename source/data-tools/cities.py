@@ -1,4 +1,4 @@
-"""The capital city maps shown up close: docs/cities/<slug>.webp, the game's own pixels with no compression loss.
+"""The capital city maps shown up close: source/old-map/cities/<slug>.webp, the game's own pixels with no compression loss.
 
 Each city's map is the game's 1002x668 picture (UiMapArtTile: 4 x 3 tiles of 256 px, cropped), saved as lossless WebP.
 Five of them are cut down to the city itself and its name banner, so the zone's own painting of the land round the
@@ -13,14 +13,14 @@ Inputs, from the WoW: Forever client (build 1.60.1.71139) via wago.tools:
   <work>/db/UiMapXMapArt.csv, UiMapArtTile.csv   https://wago.tools/db2/<table>/csv?build=1.60.1.71139
   <work>/f/<FileDataID>.blp                      https://wago.tools/api/casc/<FileDataID>?download&version=1.60.1.71139
 Run:  python cities.py <work>          (Pillow + numpy; run from the repository)
-      python cities.py --recut          (only the see-through edge again, on the pictures already in docs/cities)
+      python cities.py --recut          (only the see-through edge again, on the pictures already in source/old-map/cities)
 """
 import csv, json, re, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-here = Path(__file__).resolve().parent; docs = here.parents[1] / "docs"
+here = Path(__file__).resolve().parent; docs = here.parent / "old-map"
 CITIES = {"stormwind-city": "1453", "orgrimmar": "1454", "ironforge": "1455", "thunder-bluff": "1456",
           "darnassus": "1457", "undercity": "1458"}
 NAMES = {"stormwind-city": "Stormwind City", "orgrimmar": "Orgrimmar", "ironforge": "Ironforge",
