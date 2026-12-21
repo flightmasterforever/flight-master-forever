@@ -669,17 +669,29 @@ function dijkstra(g){const k0=from+":0",d={[k0]:0},prev={},done=new Set();let en
     for(const e of g[n]||[]){const v=e.b+":"+(e.kind=="fly"?1:0),nd=d[u]+e.c+(fl=="1"&&e.kind=="fly"?REBOOK:0);if(d[v]==null||nd<d[v]){d[v]=nd;prev[v]={u,e}}}}
   if(end==null)return null;
   const legs=[];let c=end;while(c!=k0){const p=prev[c],a=+p.u.split(":")[0];legs.unshift({a,b:+c.split(":")[0],kind:p.e.kind,label:p.e.label,cost:p.e.cost||0,t:p.e.t||0,via:p.e.via||[],route:p.e.route});c=p.u}
-  return {nodes:[from,...legs.map(l=>l.b)],legs,total:legs.reduce((s,l)=>s+l.t,0),fare:legs.reduce((s,l)=>s+l.cost,0)}}
-// a trip with stops: the fastest way from each stop to the next, in the order given. A teleport or the hearthstone is
-// used at most once a trip (they have cooldowns); Scooty's teleporter can be used any time
+  return {nodes:[from,...legs.map(l=>l.b)],legs,w:d[end]/* what the search weighed */,total:legs.reduce((s,l)=>s+l.t,0),fare:legs.reduce((s,l)=>s+l.cost,0)}}
+// a trip with stops: the fastest whole trip through the stops, in the order given. A teleport or the hearthstone is used
+// at most once a trip (they have cooldowns), so each goes to the leg where it saves the most, not to the first one it
+// helps; Scooty's teleporter can be used any time
 function solveChain(all){const pts=all.filter((p,i)=>i==0||p!=all[i-1]);if(pts.length<2)return;
-  const f0=from,t0=to,used=new Set(cool),legs=[],nodes=[pts[0]];let ok=true;
-  for(let i=0;i<pts.length-1;i++){from=pts[i];to=pts[i+1];const r=route({tele:1,ride:1,used,ex:avoid});if(!r){ok=false;break}
-    r.legs.forEach(l=>{if(l.kind=="tele"&&l.label!=TRANSPONDER)used.add(l.label)});
-    if(i<pts.length-2&&r.legs.length)r.legs[r.legs.length-1].stopEnd=1;
-    legs.push(...r.legs);nodes.push(...r.nodes.slice(1))}
-  from=f0;to=t0;
-  routes=ok?[{nodes,legs,total:legs.reduce((s,l)=>s+l.t,0),fare:legs.reduce((s,l)=>s+l.cost,0),stops:pts.slice(1,-1)}]:[{none:1,nodes:[],legs:[]}]}
+  const f0=from,t0=to,n=pts.length-1,memo=new Map();
+  // the fastest way for leg i without the teleports in `used` (r.once: the one it spends; teleports are only ever cast
+  // where a leg starts, so there's never more than one)
+  const leg=(i,used)=>{const k=i+"|"+[...used].sort().join("|");if(!memo.has(k)){from=pts[i];to=pts[i+1];const r=route({tele:1,ride:1,used,ex:avoid});
+    if(r)r.once=(r.legs.find(l=>l.kind=="tele"&&l.label!=TRANSPONDER)||{}).label;memo.set(k,r)}return memo.get(k)};
+  // least[i]: the quickest legs i to the end could be if every teleport were still there for each of them. Trying a
+  // leg's fastest way first, then its next fastest without that teleport, a branch stops once it can't beat the best
+  const first=pts.slice(1).map((_,i)=>leg(i,cool)),least=Array(n+1).fill(0);
+  for(let i=n-1;i>=0;i--)least[i]=least[i+1]+(first[i]?first[i].w:Infinity);
+  let best=null,bestW=Infinity;
+  const go=(i,used,w,rs)=>{if(i==n){if(w<bestW){bestW=w;best=rs}return}
+    for(let out=used;;){const r=leg(i,out);if(!r||w+r.w+least[i+1]>=bestW)return;
+      go(i+1,r.once?new Set([...used,r.once]):used,w+r.w,[...rs,r]);if(!r.once)return;out=new Set([...out,r.once])}};
+  go(0,cool,0,[]);from=f0;to=t0;
+  if(!best){routes=[{none:1,nodes:[],legs:[]}];return}
+  const legs=[],nodes=[pts[0]];
+  best.forEach((r,i)=>{if(i<n-1&&r.legs.length)r.legs[r.legs.length-1].stopEnd=1;legs.push(...r.legs);nodes.push(...r.nodes.slice(1))});
+  routes=[{nodes,legs,total:legs.reduce((s,l)=>s+l.t,0),fare:legs.reduce((s,l)=>s+l.cost,0),w:bestW,stops:pts.slice(1,-1)}]}
 function solve(){routes=[];ri=0;const vs=vias.filter(v=>v!=null);if(vs.length&&from!=null&&to!=null){solveChain([from,...vs,to]);return}
   if(from==null||to==null||from==to)return;
   const cands=[];const sig=r=>r.legs.map(l=>l.kind[0]+[l.a,...(l.via||[]),l.b].join(">")).join("|");

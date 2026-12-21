@@ -27,6 +27,9 @@ with sync_playwright() as p:
     print(f"\nDON'T HAVE THIS: {A['tried']} tried, unreachable {len(A['unreachable'])}, problems {len(A['problems'])}")
     for x in A["unreachable"][:20]: print("   UNREACH", x)
     for x in A["problems"][:40]: print("   PROB", x)
+    S = R["stops"]
+    print(f"\nTRIPS WITH STOPS: {S['trips']} tried, problems {len(S['problems'])}, over a minute faster than taking teleports as they come {S['better']}, most saved {S['saved'] / 60:.1f} min, slowest to plan {S['slowestMs']:.0f} ms")
+    for x in S["problems"][:40]: print("   PROB", x)
     print("\nOPTIONS"); [print("  ", o) for o in R["options"]]
     print("\nSPOT"); [print("  ", "OK " if s["ok"] else "BAD", s["fac"], s["route"], "=>", s["got"]) for s in R["spot"]]
     print("perf", R["perf"])
