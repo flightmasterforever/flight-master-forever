@@ -1040,5 +1040,7 @@ $("cpTog").onclick=()=>{const t=$("cpTog");t.setAttribute("aria-expanded",t.getA
 const margins=()=>{OX=Math.round(innerWidth*(phone.matches?.4:.3));OY=Math.round(innerHeight*.3);
   Object.assign(svg.style,{left:-OX+"px",top:-OY+"px",width:`calc(100% + ${2*OX}px)`,height:`calc(100% + ${2*OY}px)`})};
 margins();addEventListener("resize",()=>{const o=[OX,OY];margins();if(o[0]!=OX||o[1]!=OY){setVB();draw()}});
-renderVias();sheet("peek");searchMode();homeView();update(false);
+renderVias();sheet("peek");searchMode();homeView();
+// a shared link opens zoomed to its route, clear of the panel, as if the places had been picked by hand
+update(fromLink&&from!=null&&to!=null);
 }

@@ -44,7 +44,7 @@ A static site, about 70 MB: no server code, no database, no build step needed to
 | `src/test-hook.js` | one line that exposes the app's internals to the tests (test build only) |
 | `build.py` | builds `docs/index.html` from `src/` |
 | `test/` | the route and UI tests |
-| `brand/` | the favicon and faction logo sources (and the earlier S-curve design) |
+| `brand/` | the favicon and faction logo sources (and the earlier S-curve design), and `og-image.py`, which makes the link preview picture |
 | `data-tools/` | the script and intermediate files used to turn wago.tools exports into flight data (reference) |
 | `LICENSES/OpenMap-MIT.txt` | OpenMap's license, for the dock, sailing-path and entrance positions |
 
