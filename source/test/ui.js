@@ -61,6 +61,31 @@
     if (F.searchList("storm")[0].name !== "Stormwind" && fac === "A") bad.push("nicknames pushed Stormwind off the top of \"storm\"");
     if (!F.searchList("dm").some(o => o.name === "Dire Maul")) bad.push(`${fac} "dm" doesn't find Dire Maul`);
   }
+  // city and zone nicknames: each belongs to one place, none is a dungeon nickname or the start of another place's name
+  {
+    const owner = new Map(), all = Object.values(F.N), clash = (q, who) => { const k = F.plain(q); if (owner.has(k) && owner.get(k) !== who) bad.push(`nickname "${q}" means both ${owner.get(k)} and ${who}`); owner.set(k, who) };
+    const towns = Object.entries(F.TOWNNICK), zones = F.ZONENICK.map(([z, l]) => [z[z.length - 1], l, z]);
+    for (const [t, l] of towns) { if (!all.some(o => o.name === t)) bad.push(`nickname for ${t}, which isn't on the map`); l.forEach(q => clash(q, t)) }
+    for (const [t, l, z] of zones) { if (!z.every(x => all.some(o => o.zone === x))) bad.push(`nickname for zone ${z}, which isn't on the map`); l.forEach(q => clash(q, t)) }
+    for (const [q, who] of owner) {
+      for (const id in F.ALIAS) if (F.ALIAS[id].some(a => F.plain(a) === q)) bad.push(`nickname "${q}" (${who}) is also a nickname of ${F.N[id].name}`);
+      // (SW is Stormwind to everyone; Swamp of Sorrows still shows below it)
+      if (q !== "sw") for (const o of all) for (const n of [o.name, o.zone]) if (n !== who && F.plain(n.replace(/^The /, "")).startsWith(q) && !F.plain(n).startsWith(F.plain(who)) && !F.plain(who).startsWith(F.plain(n))) bad.push(`nickname "${q}" (${who}) is how ${n} starts`);
+    }
+    for (const fac of ["A", "H"]) {
+      F.setFac(fac); const seen = o => o.f.has(fac), groups = q => F.searchList(q).map(o => F.catOf(o)).filter((g, i, a) => g !== a[i - 1]);
+      for (const [t, l] of towns) for (const q of l) { const r = F.searchList(q); if (all.some(o => o.name === t && seen(o)) && (r[0] || {}).name !== t) bad.push(`${fac} search "${q}" starts with ${(r[0] || {}).name}, not ${t}`); }
+      for (const [t, l, z] of zones) for (const q of l) {
+        const r = F.searchList(q), want = new Set(all.filter(o => seen(o) && z.includes(o.zone)).map(o => o.name)), got = r.slice(0, want.size).map(o => o.name);
+        for (const w of want) if (!r.some(o => o.name === w)) bad.push(`${fac} search "${q}" misses ${w}`);
+        if (want.size && !want.has(got[0])) bad.push(`${fac} search "${q}" starts with ${got[0]}, not a place in ${t}`);
+      }
+      for (const q of [...owner.keys(), "st", "dm", "sm", "brs"]) { const g = groups(q); if (new Set(g).size !== g.length) bad.push(`${fac} search "${q}" lists a group twice: ${g}`) }
+    }
+    F.setFac("A"); { const r = F.searchList("sw").map(o => o.name); if (r[0] !== "Stormwind" || !r.includes("Sunken Temple")) bad.push(`A search "sw" lists ${r}, not Stormwind first and Swamp of Sorrows after`) }
+    if ((F.hearthList("if")[0] || {}).name !== "Ironforge") bad.push("hearthstone search \"if\" doesn't find Ironforge");
+    F.setFac("H"); if ((F.hearthList("uc")[0] || {}).name !== "Undercity") bad.push("hearthstone search \"uc\" doesn't find Undercity");
+  }
   F.setFac("A");
   { const inp = document.getElementById("toIn"); inp.focus(); inp.value = "vc"; inp.dispatchEvent(new Event("input"));
     const li = document.querySelector("#toIn ~ ul li[data-i='0']");
