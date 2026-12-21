@@ -25,7 +25,7 @@
 // and every 10 minutes while it stays open. When the stamp differs it reloads: at once when the page opens or comes
 // back, otherwise once the page is in the background or nobody has touched it for 2 minutes, so it never jumps
 // mid-use. The trip is in the address, so it survives the reload.
-const BUILD="31c15d24452b";
+const BUILD="1664ed599123";
 (()=>{if(!/^https?:$/.test(location.protocol))return;   // not when opened from a file (the test suite)
   const KEY="fmf-reload",WAIT=10*60e3,IDLE=2*60e3;let last=0,used=Date.now(),newer=null,going=false;
   const read=()=>{try{return JSON.parse(sessionStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -277,6 +277,8 @@ ol.steps.nlopen .nofp[data-no]{display:inline}ol.steps.nlopen .hops{display:bloc
 .ctl button{width:44px;height:44px;border-radius:12px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 .legend{position:fixed;right:calc(72px + var(--sar));bottom:calc(16px + var(--sab));background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:6px 10px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px;z-index:3;max-width:calc(100% - 480px)}
 .legend .lic{width:19px;height:19px;margin:-5px 3px -4px -2px;vertical-align:middle}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.legend .lnew{margin-right:5px;vertical-align:-1px}
 .sugg .ric{width:20px;height:20px;margin:-4px 5px -5px -3px;vertical-align:middle}
 /* the map's tooltip and the clicked point's card are the panel's own card (light or dark with the device), with the
    name on a strip of the faction's banner and its gold trim, like the panel's header */
