@@ -108,6 +108,7 @@ def shot(name):
                 if art[1] not in pngs:
                     png = io.BytesIO(); Image.open(addon / "Art" / f"{art[1]}.tga").save(png, "PNG")
                     pngs[art[1]] = "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
+                if art[1] in ("Start", "End"): wrap(f'<img style="{box}" src="{pngs[art[1]]}">'); return  # these have their own colors
                 wrap(f'<div style="{box}background:{rgb(o.color)};-webkit-mask:url({pngs[art[1]]}) {"100%" if o.coord and o.coord[1] else "0"} {"100%" if o.coord and o.coord[3] else "0"}/{"200% 200%" if art[1] == "Disc" else "100% 100%"}"></div>'); return
             stock = o.tex and next((v for k, v in {"INV_Misc_Rune": "hearthstone", "PVP-Alliance": "crest-alliance", "PVP-Horde": "crest-horde"}.items() if k in o.tex), None)
             if stock: wrap(f'<img style="{box}object-fit:contain" src="file://{here.parent.parent}/docs/icons/{stock}.png">'); return
@@ -156,6 +157,8 @@ check("offers the cheaper one", "Cheaper" in t and "saves 16" in t and "15 min" 
 check("moves OpenMap to the route", ev("GLIDE ~= nil"))
 check("remembers it for the empty planner", ev("ns.char.recent[1]") == 39)
 check("draws the route", ev("(function() local n = 0 for _, f in ipairs(FRAMES) do if f.kind == 'Line' and f:IsVisible() then n = n + 1 end end return n end)()") > 100)
+ends = lambda: ev("(function() local t = {} for _, f in ipairs(FRAMES) do local a = f.kind == 'Texture' and f.tex and f.tex:match('Art.(%a+)$') if (a == 'Start' or a == 'End') and f:IsVisible() then t[#t + 1] = a end end table.sort(t) return table.concat(t, ' ') end)()")
+check("one ring at the start of the route and one pin at its end", ends() == "End Start")
 shot("3-route")
 for q, name in (("vc", "The Deadmines"), ("stv", "Booty Bay"), ("brd", "Blackrock Depths"), ("if", "Ironforge"), ("light's hope", "Light's Hope Chapel")):
     check(f"'{q}' finds {name}", any(o.name == name for o in list(ev("ns.Panel.Find")(q).values())[:2]))

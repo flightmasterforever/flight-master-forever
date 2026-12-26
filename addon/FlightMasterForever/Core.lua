@@ -321,7 +321,6 @@ function ns.Badge(parent, size)
 		self.num:SetText(text)
 		if kind == "last" then self.edge:SetVertexColor(0.9, 0.3, 0.24) self.fill:SetVertexColor(0.84, 0.22, 0.18)
 		elseif kind == "done" then self.edge:SetVertexColor(0.25, 0.88, 0.25) self.fill:SetVertexColor(0.11, 0.42, 0.11)
-		elseif kind == "start" then self.edge:SetVertexColor(1, 1, 1) self.fill:SetVertexColor(0.1, 0.07, 0.03)
 		else self.edge:SetVertexColor(0.84, 0.66, 0.38) self.fill:SetVertexColor(0.1, 0.085, 0.06) end
 	end
 	return b

@@ -10,6 +10,8 @@ ns.MapLayer = M
 
 local WIDTH, EDGE = 3.2, 5.6                    -- the line and its dark edge, in screen pixels
 local PINS = 200                                -- how far over the map's art the numbers go: over its own icons
+local ENDS = { Start = 30, End = 40 }           -- the ring at the start and the pin on the destination, in screen pixels
+local TIP = 1.15 / 20.2                         -- the room under the pin's tip in its picture, as a part of its height
 local DASH = 9                                  -- a boat's dashes, in map units
 local under, over                               -- the lines, under the map's icons, and the numbers, over them
 local lines, badges = {}, {}
@@ -54,6 +56,30 @@ local function Line(i)
 	return l
 end
 
+-- a place on the route: a number in a circle, or the picture for one of its ends
+local function Mark(i)
+	local b = badges[i]
+	if not b then
+		b = ns.Badge(over, 20)
+		b.pic = ns.Icon(b, "Start", 20, 1, 1, 1)
+		badges[i] = b
+	end
+	return b
+end
+local function Dress(b, text, pic)
+	b:Look(pic and "" or text)
+	b.edge:SetShown(not pic)
+	b.fill:SetShown(not pic)
+	b.pic:SetShown(pic ~= nil)
+	if not pic then return end
+	local size = ENDS[pic]
+	b.pic:SetTexture(ns.Art .. pic)
+	b.pic:SetSize(size, size)
+	b.pic:ClearAllPoints()
+	-- (the pin stands on its place, the ring lies around it)
+	if pic == "End" then b.pic:SetPoint("BOTTOM", b, "CENTER", 0, -size * TIP) else b.pic:SetPoint("CENTER") end
+end
+
 local function Place(force)
 	local map = WorldMapFrame
 	if not (under and map:IsShown()) or (#marks == 0 and not force) then return end
@@ -91,11 +117,10 @@ local function Place(force)
 	end
 	for i = n + 1, #lines do lines[i].edge:Hide() lines[i].core:Hide() end
 	for i, m in ipairs(marks) do
-		local b = badges[i] or ns.Badge(over, 20)
-		badges[i] = b
+		local b = Mark(i)
 		local x, y = Project(OM, id, m)
 		if x then
-			b:Look(m.text, m.kind)
+			Dress(b, m.text, m.pic)
 			b:SetScale(1 / scale)
 			b:ClearAllPoints()
 			-- (its own scale applies to its offsets too)
@@ -147,10 +172,10 @@ function M.Show(route, first)
 			end
 			if #piece > 1 then pieces[#pieces + 1] = piece end
 			local c, north, west = R.World(b.x, b.y)
-			marks[#marks + 1] = { c, north, west, text = i, kind = i == #route.legs and "last" or nil }
+			marks[#marks + 1] = { c, north, west, text = i, pic = i == #route.legs and "End" or nil }
 			if i == (first or 1) then
 				c, north, west = R.World(a.x, a.y)
-				marks[#marks + 1] = { c, north, west, text = "", kind = "start" }
+				marks[#marks + 1] = { c, north, west, text = "", pic = "Start" }
 			end
 		end
 	end
