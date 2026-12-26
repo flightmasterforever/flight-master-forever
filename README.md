@@ -108,7 +108,7 @@ folder into the game's `Interface/AddOns` folder.
 
 It keeps to Blizzard's
 [UI Add-On Development Policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534): free, plain
-readable code, no ads or donation requests, and no Blizzard art in the folder. It only shows things: the player books
+readable code, no ads or donation requests, and no Blizzard art in the folder (`Art/` holds the website's own icons, made by `source/addon/art.py`). It only shows things: the player books
 every flight and casts every spell.
 
 | File | What it is |
@@ -122,6 +122,7 @@ every flight and casts every spell.
 pip install lupa pillow playwright
 python source/build.py --test       # the page the data comes from
 python source/addon/data.py         # writes Data.lua
+python source/addon/art.py          # draws Art/, after a change to the website's icons
 python source/addon/test.py         # every trip, both factions, against the website's planner
 python source/addon/game.py         # the addon in a stand-in for the game: a planning session and a trip
 ```

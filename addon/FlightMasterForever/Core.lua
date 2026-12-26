@@ -57,7 +57,9 @@ end
 -- Text and looks
 --------------------------------------------------------------------------------
 
-ns.GOLD, ns.GREEN, ns.GREY, ns.RED = "|cffffd100", "|cff40e040", "|cffb8b0a0", "|cffff6050"
+-- (the website's colors: black glass, thin gold lines)
+ns.GOLD, ns.GREEN, ns.GREY = "|cffd6a860", "|cff7fd68f", "|cffa8a196"
+ns.Art = "Interface\\AddOns\\" .. NAME .. "\\Art\\"        -- this addon's own pictures (source/addon/art.py)
 
 function ns.Time(seconds)
 	if seconds < 30 then return "<1 min" end
@@ -75,22 +77,120 @@ function ns.Money(copper)
 	return #out > 0 and table.concat(out, " ") or "Free"
 end
 
--- a dark panel with a thin metal edge
-function ns.Backdrop(f, r, g, b, a, er, eg, eb)
-	f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+-- a box with a thin rounded edge: its color, and the edge's (gold unless said otherwise)
+local EDGE = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = ns.Art .. "Edge", edgeSize = 8, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
+function ns.Backdrop(f, r, g, b, a, er, eg, eb, ea)
+	f:SetBackdrop(EDGE)
 	f:SetBackdropColor(r, g, b, a or 1)
-	f:SetBackdropBorderColor(er or 0.43, eg or 0.4, eb or 0.36, 1)
+	f:SetBackdropBorderColor(er or 0.84, eg or 0.66, eb or 0.38, ea or 0.6)
 end
+function ns.Glass(f, a) ns.Backdrop(f, 0.043, 0.043, 0.043, a or 0.96) end
 
 function ns.Text(parent, font, justify)
-	local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+	font = font or "GameFontHighlight"
+	local fs = parent:CreateFontString(nil, "OVERLAY", font)
+	if font:find("GameFontNormal") then fs:SetTextColor(0.84, 0.66, 0.38) end
 	fs:SetJustifyH(justify or "LEFT")
 	fs:SetJustifyV("TOP")
 	return fs
 end
 
--- a filled circle with a number in it: the steps in the panel, in the trip list and on the map
+-- one of this addon's pictures, in a color
+function ns.Icon(parent, name, size, r, g, b, a, layer)
+	local t = parent:CreateTexture(nil, layer or "ARTWORK")
+	t:SetTexture(ns.Art .. name)
+	t:SetSize(size, size)
+	t:SetVertexColor(r or 0.66, g or 0.63, b or 0.59, a or 1)
+	return t
+end
+-- a picture to click
+function ns.IconButton(parent, name, size, click, tip)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(size + 8, size + 8)
+	b.icon = ns.Icon(b, name, size)
+	b.icon:SetPoint("CENTER")
+	b:SetScript("OnClick", click)
+	b:SetScript("OnEnter", function()
+		b.icon:SetVertexColor(1, 0.9, 0.7, 1)
+		if not tip then return end
+		GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(tip, 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function() b.icon:SetVertexColor(0.66, 0.63, 0.59, 1) GameTooltip:Hide() end)
+	return b
+end
+-- a button: filled gold for the main thing to do, else only an edge
+function ns.Button(parent, text, w, h, main, click)
+	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+	b:SetSize(w, h)
+	b.text = ns.Text(b, main and "GameFontHighlight" or "GameFontNormal", "CENTER")
+	b.text:SetPoint("CENTER")
+	b.text:SetText(text)
+	if main then
+		b.text:SetTextColor(0.1, 0.07, 0.02)
+		b.text:SetShadowOffset(0, 0)
+	end
+	local function look(over)
+		if main then
+			if over then ns.Backdrop(b, 0.95, 0.78, 0.48, 1, 0.95, 0.78, 0.48, 1) else ns.Backdrop(b, 0.84, 0.66, 0.38, 1, 0.84, 0.66, 0.38, 1) end
+		else ns.Backdrop(b, 0.84, 0.66, 0.38, over and 0.14 or 0.03, 0.84, 0.66, 0.38, over and 0.8 or 0.35) end
+	end
+	look()
+	b:SetScript("OnClick", click)
+	b:SetScript("OnEnter", function() look(true) end)
+	b:SetScript("OnLeave", function() look() end)
+	function b:On(v) self:SetEnabled(v) self:SetAlpha(v and 1 or 0.4) end
+	return b
+end
+-- a word on a colored pill
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+function ns.Pill(parent, h)
+	local p = CreateFrame("Frame", nil, parent)
+	p:SetHeight(h)
+	p.text = ns.Text(p, "GameFontHighlightSmall", "CENTER")
+	p.text:SetPoint("CENTER")
+	p.text:SetShadowOffset(0, 0)
+	local l, m, r = p:CreateTexture(nil, "ARTWORK"), p:CreateTexture(nil, "ARTWORK"), p:CreateTexture(nil, "ARTWORK")
+	l:SetTexture(CIRCLE)
+	l:SetTexCoord(0, 0.5, 0, 1)
+	l:SetSize(h / 2, h)
+	l:SetPoint("LEFT")
+	r:SetTexture(CIRCLE)
+	r:SetTexCoord(0.5, 1, 0, 1)
+	r:SetSize(h / 2, h)
+	r:SetPoint("RIGHT")
+	m:SetTexture("Interface\\Buttons\\WHITE8X8")
+	m:SetPoint("TOPLEFT", h / 2, 0)
+	m:SetPoint("BOTTOMRIGHT", -h / 2, 0)
+	function p:Look(text, br, bg, bb, tr, tg, tb)
+		self.text:SetText(text)
+		self.text:SetTextColor(tr, tg, tb)
+		self:SetWidth(self.text:GetStringWidth() + h)
+		for _, t in ipairs({ l, m, r }) do t:SetVertexColor(br, bg, bb, 1) end
+	end
+	return p
+end
+-- a way of travel: its picture in white on its color, as on the website
+local WAY = { fly = { "Fly", 0.78, 0.57, 0.16 }, Boat = { "Boat", 0.18, 0.5, 0.83 }, Zeppelin = { "Zeppelin", 0.6, 0.39, 0.19 }, Tram = { "Tram", 0.36, 0.42, 0.48 },
+	walk = { "Run", 0.9, 0.28, 0.24 }, tele = { "Teleport", 0.54, 0.36, 0.96 }, Hearthstone = { "Home", 0.23, 0.56, 0.54 } }
+function ns.Chip(parent, size)
+	local c = CreateFrame("Frame", nil, parent)
+	c:SetSize(size, size)
+	c.back = ns.Icon(c, "Chip", size, 1, 1, 1, 1, "BORDER")
+	c.back:SetPoint("CENTER")
+	c.icon = ns.Icon(c, "Fly", size * 0.72, 1, 1, 1)
+	c.icon:SetPoint("CENTER")
+	function c:Look(l)
+		local w = l.kind == "tele" and (l.label == "Hearthstone" and WAY.Hearthstone or WAY.tele) or l.kind == "ride" and (WAY[l.label] or WAY.Boat)
+			or l.label == "portal" and WAY.tele or WAY[l.kind] or WAY.walk
+		self.icon:SetTexture(ns.Art .. w[1])
+		self.back:SetVertexColor(w[2], w[3], w[4], 1)
+	end
+	return c
+end
+
+-- a filled circle with a number in it: the steps in the panel, in the trip list and on the map
 function ns.Badge(parent, size)
 	local b = CreateFrame("Frame", nil, parent)
 	b:SetSize(size, size)
@@ -106,10 +206,10 @@ function ns.Badge(parent, size)
 	b.num:SetPoint("CENTER", 0, 0)
 	function b:Look(text, kind)
 		self.num:SetText(text)
-		if kind == "last" then self.edge:SetVertexColor(1, 0.56, 0.49) self.fill:SetVertexColor(0.7, 0.14, 0.1)
+		if kind == "last" then self.edge:SetVertexColor(0.9, 0.3, 0.24) self.fill:SetVertexColor(0.84, 0.22, 0.18)
 		elseif kind == "done" then self.edge:SetVertexColor(0.25, 0.88, 0.25) self.fill:SetVertexColor(0.11, 0.42, 0.11)
 		elseif kind == "start" then self.edge:SetVertexColor(1, 1, 1) self.fill:SetVertexColor(0.1, 0.07, 0.03)
-		else self.edge:SetVertexColor(1, 0.82, 0) self.fill:SetVertexColor(0.42, 0.29, 0.02) end
+		else self.edge:SetVertexColor(0.84, 0.66, 0.38) self.fill:SetVertexColor(0.1, 0.085, 0.06) end
 	end
 	return b
 end
@@ -130,7 +230,7 @@ function ns.Link(parent, width, click)
 	b.text:SetAllPoints()
 	b:SetScript("OnClick", click)
 	b:SetScript("OnEnter", function() b.text:SetTextColor(1, 1, 1) end)
-	b:SetScript("OnLeave", function() b.text:SetTextColor(1, 0.82, 0) end)
+	b:SetScript("OnLeave", function() b.text:SetTextColor(0.84, 0.66, 0.38) end)
 	return b
 end
 
@@ -215,14 +315,11 @@ function ns.Debug()
 		report:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 		report:SetSize(560, 250)
 		report:EnableMouse(true)
-		ns.Backdrop(report, 0.1, 0.09, 0.07, 0.98)
+		ns.Glass(report, 0.98)
 		local head = ns.Text(report, "GameFontNormal")
 		head:SetPoint("TOPLEFT", 12, -11)
 		head:SetText("Press Ctrl+C to copy this, or send a screenshot of it")
-		local x = CreateFrame("Button", nil, report, "UIPanelCloseButton")
-		x:SetSize(22, 22)
-		x:SetPoint("TOPRIGHT", -2, -2)
-		x:SetScript("OnClick", function() report:Hide() end)
+		ns.IconButton(report, "Close", 14, function() report:Hide() end):SetPoint("TOPRIGHT", -5, -5)
 		local b = CreateFrame("EditBox", nil, report)
 		b:SetMultiLine(true)
 		b:SetAutoFocus(false)

@@ -5,9 +5,9 @@
 Set OPENMAP to a copy of OpenMap's repository to run against its real API file. Exit code 1 on any error. It can't
 stand in for a check in the game itself: templates, fonts, taint and secret values are the client's own.
 """
-import html, os, pathlib, re, sys
+import base64, html, io, os, pathlib, re, sys
 import lupa.lua51 as lupa
-from PIL import ImageFont
+from PIL import Image, ImageFont
 here = pathlib.Path(__file__).resolve().parent
 addon = here.parent.parent / "addon" / "FlightMasterForever"
 FONTFILE = os.environ.get("FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
@@ -87,11 +87,12 @@ panel = lambda: plain(ev("Texts(FlightMasterForeverPanel)"))
 trip = lambda: plain(ev("FlightMasterForeverTrip and FlightMasterForeverTrip:IsVisible() and Texts(FlightMasterForeverTrip) or ''"))
 at = lambda n: do(f"local o = ns.Router.N[{n}] PLACE = {{ select(2, ns.Router.World(o.x, o.y)) }} PLACE[3] = ns.ContinentOf({n})")
 
-SHOTS = []
+SHOTS, pngs = [], {}
 def shot(name):
     if len(sys.argv) < 2: return
     rgb = lambda c, a=1: "rgba(%d,%d,%d,%.3f)" % (c[1] * 255, c[2] * 255, c[3] * 255, (c[4] if c[4] is not None else 1) * a)
     out = []
+    folder = pathlib.Path(sys.argv[1]); folder.mkdir(parents=True, exist_ok=True)
     def emit(kind, alpha, cl, cb, cw, ch, l, b, w, h, o, s):
         clip = f"clip-path:polygon({cl}px {1080-cb-ch}px,{cl+cw}px {1080-cb-ch}px,{cl+cw}px {1080-cb}px,{cl}px {1080-cb}px);" if cl is not None else ""
         wrap = lambda x: out.append(f'<div style="position:absolute;inset:0;opacity:{alpha};{clip}">{x}</div>')
@@ -102,8 +103,17 @@ def shot(name):
         if o.n == ev("WorldMapFrame.ScrollContainer.n"): wrap(f'<div style="{box}background:url(map.png) 0 0/100% 100%"></div>'); return
         if kind == "Texture":
             if o.tex and "Taxi-Icon" in o.tex: wrap(f'<div style="{box}transform:scale(.62);background:{"#888" if o.grey else "#3fbf3f"};border:2px solid #111;border-radius:50%"></div>'); return
-            if o.tex and "ScrollBar" in o.tex: wrap(f'<div style="{box}color:#ffd100;text-align:center;font:{h}px/{h}px F">{"▲" if "Up" in o.tex.split("Scroll")[-1][:3] else "▼"}</div>'); return
-            if o.color: wrap(f'<div style="{box}background:{rgb(o.color)};{"border-radius:50%" if o.tex else ""}"></div>')
+            art = o.tex and re.search(r"Art.(\w+)$", o.tex)
+            if art:
+                if art[1] not in pngs:
+                    png = io.BytesIO(); Image.open(addon / "Art" / f"{art[1]}.tga").save(png, "PNG")
+                    pngs[art[1]] = "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
+                wrap(f'<div style="{box}background:{rgb(o.color)};-webkit-mask:url({pngs[art[1]]}) 0 0/100% 100%"></div>'); return
+            stock = o.tex and next((v for k, v in {"INV_Misc_Rune": "hearthstone", "PVP-Alliance": "crest-alliance", "PVP-Horde": "crest-horde"}.items() if k in o.tex), None)
+            if stock: wrap(f'<img style="{box}object-fit:contain" src="file://{here.parent.parent}/docs/icons/{stock}.png">'); return
+            half = o.coord and o.tex and "Portrait" in o.tex and (o.coord[1] or 0, o.coord[2] or 1)
+            if half and half != (0, 1): wrap(f'<div style="{box}background:{rgb(o.color)};border-radius:{f"{w}px 0 0 {w}px" if half[0] == 0 else f"0 {w}px {w}px 0"}"></div>'); return
+            if o.color: wrap(f'<div style="{box}background:{rgb(o.color)};{"border-radius:50%" if o.tex and "Portrait" in o.tex else ""}"></div>')
             return
         size = o.font[1] * s if o.font else 12 * s
         def text(t, width, just, color):
@@ -112,13 +122,12 @@ def shot(name):
                 f'<span style="display:inline-block;width:{i*s*.8}px;height:{i*s*.8}px;border-radius:50%;margin-left:2px;background:{dict(Gold="#e8b923",Silver="#c0c4c8",Copper="#b8692e")[re.search("UI-([A-Z][a-z]+)Icon", x)[1]]}"></span>' if i else f'<span style="{"color:"+c if c else ""}">{html.escape(x)}</span>' for c, x, i in ln) + "</div>" for ln in ls)
         if kind == "FontString":
             c = o.tc or L.table(o.font[2], o.font[3], o.font[4])
-            wrap(f'<div style="{box}overflow:visible;font:{size}px/{size*1.2}px F;text-shadow:1px 1px 0 #000">{text(o.str or "", w, o.just, rgb(c))}</div>'); return
-        if o.bd and o.bg: wrap(f'<div style="{box}background:{rgb(o.bg)};border:1px solid {rgb(o.bc)}"></div>')
+            wrap(f'<div style="{box}overflow:visible;font:{size}px/{size*1.2}px F;{"" if o.flat else "text-shadow:1px 1px 0 #000"}">{text(o.str or "", w, o.just, rgb(c))}</div>'); return
+        if o.bd and o.bg: wrap(f'<div style="{box}background:{rgb(o.bg)};border:1px solid {rgb(o.bc)};border-radius:5px"></div>')
         if o.template == "UIPanelButtonTemplate": wrap(f'<div style="{box}background:{"#4a4642" if o.off else "linear-gradient(#8e1a12,#560a06)"};border:1px solid #c29a4a;border-radius:4px;color:{"#999" if o.off else "#ffd100"};text-align:center;font:{12*s}px/{h-3}px F">{o.str or ""}</div>')
         if o.template == "UIPanelCloseButton": wrap(f'<div style="{box}background:#8e1a12;border:1px solid #d9a63a;border-radius:3px;color:#ffd977;text-align:center;font:bold 13px/20px F">x</div>')
         if kind == "EditBox": wrap(f'<div style="{box}padding-left:{o.inset}px;font:{size}px/{h}px F;color:#fff;white-space:pre">{html.escape(o.str or "")}</div>')
     ev("Pictures")(emit)
-    folder = pathlib.Path(sys.argv[1]); folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{name}.html").write_text(f'<!doctype html><meta charset=utf-8><style>@font-face{{font-family:F;src:url(file://{FONTFILE})}}body{{margin:0;width:1920px;height:1080px;position:relative;overflow:hidden;background:#2b3226 url(ground.jpg) center/2400px}}</style><body>{"".join(out)}', encoding="utf-8")
     SHOTS.append(folder / f"{name}.html")
 
@@ -129,9 +138,10 @@ check("OpenMap's menu has the planner's switch", ev("#TOGGLES") == 2)
 do("ToggleWorldMap() Wait(1)")
 t = panel()
 check("starts from where the player is", "Where I am (Lakeshire)" in t)
-check("asks for a destination", "Choose where you want to go." in t)
+check("asks for a destination", "Where to?" in t and "Start trip" not in t)
+check("offers places to go, with the time to each", "QUICK PICKS" in t and "Your inn, hearthstone ready" in t and re.search(r"Ironforge\nDun Morogh", t) and len(re.findall(r"^\d+ min$|^<1 min$", t, re.M)) >= 3)
 check("says how flights are learned", "Open any flight master's map once" in t)
-check("knows the hearthstone", "Hearthstone: Stormwind, ready" in t)
+check("knows the hearthstone", "Stormwind, ready" in t)
 shot("1-first-look")
 
 # ---- picking a destination by typing (the hearthstone used 10 minutes ago) ----
@@ -142,8 +152,9 @@ check("typing finds Gadgetzan", "Gadgetzan" in panel()); shot("2-typing")
 do('Click("Gadgetzan, Tanaris") Wait(1)')
 t = panel(); print("   ", t.replace("\n", " | "))
 check("plans the website's route, 13 min by Booty Bay and Ratchet", "via Booty Bay, Ratchet" in t and "13 min" in t and "Boat to Ratchet" in t)
-check("offers the cheaper one", "Cheaper, saves 16" in t and "15 min" in t)
+check("offers the cheaper one", "Cheaper" in t and "saves 16" in t and "15 min" in t)
 check("moves OpenMap to the route", ev("GLIDE ~= nil"))
+check("remembers it for the empty planner", ev("ns.char.recent[1]") == 39)
 check("draws the route", ev("(function() local n = 0 for _, f in ipairs(FRAMES) do if f.kind == 'Line' and f:IsVisible() then n = n + 1 end end return n end)()") > 100)
 shot("3-route")
 for q, name in (("vc", "The Deadmines"), ("stv", "Booty Bay"), ("brd", "Blackrock Depths"), ("if", "Ironforge"), ("light's hope", "Light's Hope Chapel")):
@@ -152,13 +163,13 @@ for q, name in (("vc", "The Deadmines"), ("stv", "Booty Bay"), ("brd", "Blackroc
 # ---- learned flights and the hearthstone ----
 do('TAXI = { { "Lakeshire, Redridge", "CURRENT" }, { "Stormwind, Elwynn", "REACHABLE" }, { "Ironforge, Dun Morogh", "REACHABLE" }, { "Darkshire, Duskwood", "DISTANT" } } Event("TAXIMAP_OPENED") Wait(1)')
 t = panel()
-check("counts the learned flights", "Learned flights: 3 of" in t and "Open a flight master in Kalimdor" in t)
+check("counts the learned flights", "3 of 35 flights" in t and "Open a flight master in Kalimdor" in t)
 check("no longer flies to a point that isn't learned", "Fly to Booty Bay" not in t and "Fly to Darkshire" not in t); print("   ", t.replace("\n", " | "))
 shot("4-few-flights")
 do('PLACE = nil ns.Panel.Draw()'); check("says so when the game hides the position", "doesn't say where you are" in panel()); at(5)
 at(12); do('Event("UI_INFO_MESSAGE", 1, ERR_NEWTAXIPATH) Wait(1)'); check("a newly learned flight counts at once", ev("ns.char.learned[12]") is True); at(5)
-do('INN = "Some Far Inn" Event("HEARTHSTONE_BOUND")'); check("asks about an inn it can't place", "Some Far Inn (click to say where that is)" in panel())
-do('ns.SetInn(2)'); check("and remembers the answer", "Hearthstone: Stormwind" in panel())
+do('INN = "Some Far Inn" Event("HEARTHSTONE_BOUND")'); check("asks about an inn it can't place", "Where's your inn?" in panel()); do("Click(\"Where's your inn?\") Wait(1)"); check("on the gear's page", "Some Far Inn (click to say where that is)" in panel() and "Its town" in panel()); shot("11-settings")
+do('ns.SetInn(2)'); check("and remembers the answer", "Stormwind, ready" in panel()); do("Click('Done') Wait(1)")
 do("""ns.char.learned, ns.char.scanned = {}, { [1] = true }
   OpenMapCharDB = { worldmap = { flightsKnownV = 2, flightsKnown = { ["Lakeshire, Redridge"] = true, ["Booty Bay, Stranglethorn"] = true, ["Gadgetzan, Tanaris"] = true } } } ns.ReadOpenMap()""")
 check("takes over the flights OpenMap saw, only where it saw none itself", ev("ns.char.learned[5] and ns.char.learned[19] and ns.char.scanned[0] and not ns.char.learned[39] and not ns.char.learned[18]") is True)
@@ -179,7 +190,7 @@ click = lambda name: do("ICON = THEIRS((%s)([[%s]])) ClickAt(ICON, ICON)" % (pin
 unseen = lambda: ev("(function() for _, f in ipairs(FRAMES) do if f.back and f.kind == 'Button' and f:IsVisible() and (f.alpha > 0 or f.mouse) then return false end end return true end)()")
 card = lambda: plain(ev("FlightMasterForeverPlace and FlightMasterForeverPlace:IsVisible() and Texts(FlightMasterForeverPlace) or ''"))
 names = pinned(); check("only flight points are on the map", {"Lakeshire", "Booty Bay"} <= names and all(any(o.name == n and o.fp for o in G.ns.Router.order.values()) for n in names))
-check("OpenMap's icons stay as they are: nothing of ours is drawn on them or takes the mouse", unseen() and "Click OpenMap's flight masters: on" in panel())
+check("OpenMap's icons stay as they are: nothing of ours is drawn on them or takes the mouse", unseen())
 check("each icon is on its place", max(ev("PINOF")(f)[1] for f in ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.back and f.kind == 'Button' and f:IsVisible() then t[#t + 1] = f end end return t end)()").values()) < 1)
 click("Booty Bay"); t = card(); print("   ", t.replace("\n", " | "))
 check("a click shows the place and its direct flights", "Stranglethorn, flight point" in t and "Darkshire" in t and "direct flights" in t and "Also 1 boat from here" in t); shot("7-place")
@@ -187,9 +198,18 @@ do('Click("Go here") Wait(1)'); check("Go here plans the trip", "Boat" not in pa
 click("Gadgetzan"); do('Click("Start here") Wait(1)'); check("Start here sets the start", "Gadgetzan | FROM" in panel().replace("\n", " | "))
 do('TO:SetFocus() Wait(1)'); names = pinned(); check("filling in a box shows the dungeons too, but no towns", "The Deadmines" in names and all(any(o.name == n and (o.fp or o.inst) for o in G.ns.Router.order.values()) for n in names) and "Goldshire" not in names)
 click("The Deadmines"); do("Wait(1)"); check("and a click fills it in", "The Deadmines | TO" in panel().replace("\n", " | ") and "The Deadmines" not in pinned())
-do('Click("Click OpenMap") Wait(1)'); check("its clicks can be left to OpenMap", not pinned() and "flight masters: off" in panel()); do('Click("Click OpenMap") Wait(1)')
+do("ns.Panel.Settings(true)"); check("the gear's page has the switch for that", "Click OpenMap's flight masters: on" in panel()); do('Click("Click OpenMap") Wait(1)'); check("its clicks can be left to OpenMap", not pinned() and "flight masters: off" in panel()); do('Click("Click OpenMap") Wait(1) ns.Panel.Settings(false)')
+
+# ---- class teleports and engineering ----
+do("""SPELLS[3561], ITEMS[18986], COOLDOWN[18986] = true, 1, { NOW - 600, 14400 } ns.Panel.Settings(true) ns.Panel.Plan(39, 2) ns.Panel.Settings(true)""")
+t = panel(); check("the gear's page lists the teleports it found", "Stormwind, Ultrasafe Transporter: Gadgetzan (on cooldown)" in t); shot("13-teleports")
+do("ns.Panel.Settings(false)"); t = panel(); check("a mage's teleport is part of the route", "Teleport: Stormwind" in t and "10 sec cast" in t)
+do("SPELLS[3561], ITEMS[18986], COOLDOWN[18986] = nil, nil, nil ns.Panel.Plan(5, 39)")
 
 # ---- small towns, and the planner closed ----
+do("ns.Panel.Plan(5, nil) Wait(1)"); t = panel(); check("the empty planner lists the last places", "RECENT" in t and "The Deadmines" in t); shot("12-recent")
+do("Click('Gadgetzan') Wait(1)"); check("a click on one plans the trip", "Gadgetzan | TO" in panel().replace("\n", " | ") and "Start trip" in panel())
+do("ns.Panel.Plan(nil, nil) ns.Panel.Swap() Wait(1)"); check("swapping an empty planner does nothing", "Where I am" in panel() and "Where to?" in panel())
 check("small towns aren't offered, cities are", not any(o.name == "Goldshire" for o in ev("function(q) return ns.Panel.Find(q, ns.Panel.Major) end")("goldshire").values())
       and all(any(o.name == n for o in ev("function(q) return ns.Panel.Find(q, ns.Panel.Major) end")(n).values()) for n in ("Darnassus", "Stormwind", "Ironforge", "The Deadmines")))
 do("ns.Panel.Set(false) Wait(1)"); click("Booty Bay"); check("planner closed: a click still opens the card", "Go here" in card())

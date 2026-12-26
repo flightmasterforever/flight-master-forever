@@ -9,14 +9,18 @@ local C, N = R.C, R.N
 local Panel = {}
 ns.Panel = Panel
 
-local WIDTH, PAD = 330, 12
+local WIDTH, PAD = 340, 12
 local INNER = WIDTH - 2 * PAD
+local RAIL, BOXW = 22, WIDTH - 2 * PAD - 22 - 30      -- the dots beside the boxes, and the boxes' width
+local HEAD, FOOT = 42, 30                -- the title above what scrolls, and the line below it
+local tallest = 700                      -- how tall the panel may get beside this map
 local MARKS = 5                          -- how many flight points marked as not learned are listed
 local f, tab, body, list
 local boxes, cards = {}, {}
 local here = true                        -- start from where the player is
 local from, to, stops = nil, nil, {}     -- places picked; stops[i] is false while its box is empty
 local routes, picked = {}, 1
+local settings = false                   -- the gear's page is open instead of the routes
 local asking = false                     -- whether the picked route lists its flight points to say which are missing
 local Refresh
 
@@ -85,18 +89,18 @@ local function List()
 	if list then return list end
 	list = CreateFrame("Frame", nil, f, "BackdropTemplate")
 	list:SetFrameStrata("DIALOG")
-	list:SetSize(INNER, ROWS * ROW + 8)
-	ns.Backdrop(list, 0.06, 0.055, 0.045, 0.98)
+	list:SetSize(BOXW, ROWS * ROW + 8)
+	ns.Glass(list, 0.99)
 	list:EnableMouse(true)
 	list:EnableMouseWheel(true)
 	list.rows, list.top = {}, 0
 	for i = 1, ROWS do
 		local r = CreateFrame("Button", nil, list)
-		r:SetSize(INNER - 8, ROW)
+		r:SetSize(BOXW - 8, ROW)
 		r:SetPoint("TOPLEFT", 4, -4 - (i - 1) * ROW)
 		r.hi = r:CreateTexture(nil, "HIGHLIGHT")
 		r.hi:SetAllPoints()
-		r.hi:SetColorTexture(1, 0.82, 0, 0.18)
+		r.hi:SetColorTexture(0.84, 0.66, 0.38, 0.2)
 		r.right = ns.Text(r, "GameFontNormalSmall", "RIGHT")
 		r.right:SetPoint("TOPRIGHT", -4, -4)
 		r.text = ns.Text(r, "GameFontHighlightSmall")
@@ -127,23 +131,22 @@ end
 local HEREITEM = { name = "Where I am", zone = "", here = true }
 local function Box(label, set, extra, only)
 	local b = CreateFrame("EditBox", nil, body, "BackdropTemplate")
-	b:SetSize(INNER - 28, 30)
+	b:SetSize(BOXW, 30)
 	b.only = only
-	ns.Backdrop(b, 0.04, 0.038, 0.03, 1, 0.42, 0.37, 0.29)
+	-- (gold while it's typed in, or where a dragged box will land)
+	function b:Edge(on) ns.Backdrop(b, 0.09, 0.085, 0.075, 1, 0.84, 0.66, 0.38, on and 1 or 0.3) end
+	b:Edge()
 	b:SetFontObject("GameFontHighlight")
-	b:SetTextInsets(60, 24, 0, 0)
+	b:SetTextInsets(58, 24, 0, 0)
 	b:SetAutoFocus(false)
 	b:SetMaxLetters(40)
 	b.label = ns.Text(b, "GameFontNormalSmall")
 	b.label:SetPoint("LEFT", 16, 0)
 	b.label:SetText(label)
-	b.x = CreateFrame("Button", nil, b)
-	b.x:SetSize(20, 20)
-	b.x:SetPoint("RIGHT", -3, 0)
-	b.x.text = ns.Text(b.x, "GameFontDisable", "CENTER")
-	b.x.text:SetPoint("CENTER")
-	b.x.text:SetText("x")
-	b.x:SetScript("OnClick", function() b:ClearFocus() set(nil) Refresh() end)
+	b.hint = ns.Text(b, "GameFontDisable")
+	b.hint:SetPoint("LEFT", 58, 0)
+	b.x = ns.IconButton(b, "Close", 11, function() b:ClearFocus() set(nil) Refresh() end)
+	b.x:SetPoint("RIGHT", -4, 0)
 	function b:Offer(text)
 		local l = List()
 		l.items = Find(text, only)
@@ -160,9 +163,10 @@ local function Box(label, set, extra, only)
 		b:ClearFocus()
 		Refresh(true)
 	end
-	b:SetScript("OnEditFocusGained", function() b:HighlightText() b:Offer("") Panel.Places() end)
+	b:SetScript("OnEditFocusGained", function() b:Edge(true) b.hint:Hide() b:HighlightText() b:Offer("") Panel.Places() end)
 	b:SetScript("OnEditFocusLost", function()
 		b:HighlightText(0, 0)
+		b:Edge()
 		-- (a click on the list takes the focus first: the list has to be there for the click to land)
 		C_Timer.After(0.15, function()
 			if list and list.box == b and not b:HasFocus() then list:Hide() end
@@ -201,7 +205,7 @@ local function SetRows(list)
 			list[i] = near or false
 		end
 	end
-	here = type(list[1]) == "table"
+	here = not list[1] or type(list[1]) == "table"          -- (without a start of its own, a trip starts where you are)
 	from = not here and list[1] or nil
 	to = list[#list] or nil
 	stops = {}
@@ -209,6 +213,8 @@ local function SetRows(list)
 	Refresh(true)
 end
 function Panel.Swap()
+	-- (nothing to swap with: the destination isn't "where I am")
+	if here and not to and #stops == 0 then return end
 	local list, back = Rows(), {}
 	for i = #list, 1, -1 do back[#back + 1] = list[i] end
 	SetRows(back)
@@ -229,15 +235,18 @@ local function RowAt()
 end
 local function Grip(b, row)
 	local g = CreateFrame("Button", nil, b)
-	local function wide(typing) g:SetSize(typing and 56 or INNER - 28 - 26, 30) end
+	local function wide(typing) g:SetSize(typing and 56 or BOXW - 26, 30) end
 	wide(false)
 	b:HookScript("OnEditFocusGained", function() wide(true) end)
 	b:HookScript("OnEditFocusLost", function() wide(false) end)
 	g:SetPoint("LEFT")
+	local dots = {}
 	for i = 0, 5 do
 		local dot = g:CreateTexture(nil, "ARTWORK")
+		dots[i + 1] = dot
+		dot:SetAlpha(0.3)
 		dot:SetSize(2, 2)
-		dot:SetColorTexture(0.6, 0.55, 0.45, 1)
+		dot:SetColorTexture(0.84, 0.66, 0.38, 1)
 		dot:SetPoint("LEFT", 6 + (i % 2) * 4, (math.floor(i / 2) - 1) * 5)
 	end
 	local function mark(at)
@@ -245,7 +254,7 @@ local function Grip(b, row)
 		for i = 1, #stops do all[i + 1] = boxes[i] end
 		all[#all + 1] = boxes.to
 		for i, o in ipairs(all) do
-			if i == at then o:SetBackdropBorderColor(1, 0.82, 0, 1) else o:SetBackdropBorderColor(0.42, 0.37, 0.29, 1) end
+			o:Edge(i == at)
 		end
 	end
 	local pressed, moving                -- where the press was, and whether it has become a drag
@@ -263,7 +272,7 @@ local function Grip(b, row)
 			return
 		end
 		b:SetAlpha(1)
-		b:SetFrameLevel(b.level)
+		b:SetFrameLevel(b.low)
 		mark(0)
 		if drop then Panel.Move(row(), RowAt()) end
 		Panel.Draw()
@@ -277,11 +286,11 @@ local function Grip(b, row)
 			GameTooltip:Hide()
 			for _, o in pairs(boxes) do o:ClearFocus() end
 			if list then list:Hide() end
-			b.level = b:GetFrameLevel()
-			b:SetFrameLevel(b.level + 20)
+			b.low = b:GetFrameLevel()
+			b:SetFrameLevel(b.low + 20)
 			b:SetAlpha(0.8)
 		end
-		b:SetPoint("TOPLEFT", 0, math.max(-(#stops + 1) * ROWH, math.min(0, -(row() - 1) * ROWH + by)))
+		b:SetPoint("TOPLEFT", RAIL, math.max(-(#stops + 1) * ROWH, math.min(0, -(row() - 1) * ROWH + by)))
 		mark(RowAt())
 	end
 	g:SetScript("OnMouseDown", function(_, button)
@@ -292,24 +301,34 @@ local function Grip(b, row)
 	g:SetScript("OnMouseUp", function(_, button) if button == "LeftButton" then done(true) end end)
 	g:SetScript("OnHide", function() done(false) end)
 	g:SetScript("OnEnter", function()
+		for _, d in ipairs(dots) do d:SetAlpha(1) end
 		GameTooltip:SetOwner(g, "ANCHOR_RIGHT")
 		GameTooltip:AddLine("Click to change it, drag to change the order", 1, 1, 1)
 		GameTooltip:Show()
 	end)
-	g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	g:SetScript("OnLeave", function() for _, d in ipairs(dots) do d:SetAlpha(0.3) end GameTooltip:Hide() end)
+end
+
+-- the last places gone to, for the empty planner
+local function Remember(id)
+	local r = ns.char.recent or {}
+	ns.char.recent = r
+	for i = #r, 1, -1 do if r[i] == id then table.remove(r, i) end end
+	table.insert(r, 1, id)
+	r[6] = nil
 end
 
 -- a place clicked on the map, as the start or the destination
 function Panel.Choose(which, o)
 	if not ns.db.open then Panel.Set(true) end
-	if which == "from" then here, from = false, o.id else to = o.id end
+	if which == "from" then here, from = false, o.id else to = o.id Remember(to) end
 	Refresh(true)
 end
 -- the switch for the flight masters on the map: what it does depends on whose icons they are
 function Panel.Label()
-	if not (body and body.places) then return end
+	if not (body and body.set) then return end
 	local off = ns.db.places == false
-	body.places.text:SetText(ns.MapLayer.OpenMap() and "Click OpenMap's flight masters: " .. (off and "off" or "on")
+	body.set.places.text:SetText(ns.MapLayer.OpenMap() and "Click OpenMap's flight masters: " .. (off and "off" or "on")
 		or "Flight master icons: " .. (off and "hidden" or "shown"))
 end
 -- the places on the map: the ones a box being filled in takes, or the ones to click
@@ -364,29 +383,31 @@ local function Title(r)
 	return l.kind == "walk" and "Run" or l.label
 end
 
-local function Why(i, r)
-	if i == 1 then return #routes > 1 and ns.GOLD .. (r.cheapest and "Fastest and cheapest" or "Fastest") .. "|r" or "" end
-	if r.cheap then return ns.GREEN .. "Cheaper, saves " .. ns.Money(r.cheap) .. "|r" end
-	if r.without then return ns.GREY .. "If you don't have " .. ns.PlaceName(r.without) .. "|r" end
-	return ""
-end
-
 local function Card(i)
 	local c = cards[i]
 	if c then return c end
 	c = CreateFrame("Button", nil, body, "BackdropTemplate")
 	c:SetWidth(INNER)
 	c.time = ns.Text(c, "GameFontNormalLarge", "RIGHT")
-	c.time:SetPoint("TOPRIGHT", -9, -8)
-	c.name = ns.Text(c, "GameFontHighlight")
-	c.name:SetPoint("TOPLEFT", 10, -9)
-	c.name:SetWidth(INNER - 90)
+	c.time:SetPoint("TOPRIGHT", -10, -9)
 	c.fare = ns.Text(c, "GameFontHighlightSmall", "RIGHT")
+	c.fare:SetPoint("TOPRIGHT", c.time, "BOTTOMRIGHT", 0, -4)
+	c.name = ns.Text(c, "GameFontHighlight")
+	c.name:SetPoint("TOPLEFT", 11, -10)
+	c.name:SetWidth(INNER - 95)
+	c.tag = ns.Pill(c, 15)
+	c.tag:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -5)
 	c.why = ns.Text(c, "GameFontHighlightSmall")
-	c.why:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -4)
-	c.fare:SetPoint("TOP", c.why, "TOP")
-	c.fare:SetPoint("RIGHT", -10, 0)
+	c.rule = c:CreateTexture(nil, "ARTWORK")
+	c.rule:SetColorTexture(0.84, 0.66, 0.38, 0.22)
+	c.rule:SetHeight(1)
 	c.steps = {}
+	function c:Edge(over)
+		if self.on then ns.Backdrop(self, 0.12, 0.1, 0.07, 1, 0.84, 0.66, 0.38, 0.9)
+		else ns.Backdrop(self, 0.84, 0.66, 0.38, over and 0.1 or 0.02, 0.84, 0.66, 0.38, over and 0.7 or 0.25) end
+	end
+	c:SetScript("OnEnter", function() c:Edge(true) end)
+	c:SetScript("OnLeave", function() c:Edge() end)
 	c:SetScript("OnClick", function()
 		if picked == i then return end
 		picked = i
@@ -397,45 +418,74 @@ local function Card(i)
 	return c
 end
 
+local STEP = 56                          -- where a step's text starts, past its number and picture
 local function Step(c, i)
 	local s = c.steps[i]
 	if s then return s end
 	s = CreateFrame("Frame", nil, c)
 	s:SetWidth(INNER - 20)
+	s.line = s:CreateTexture(nil, "BACKGROUND")
+	s.line:SetColorTexture(0.84, 0.66, 0.38, 0.35)
+	s.line:SetWidth(2)
+	s.line:SetPoint("TOP", s, "TOPLEFT", 10, -22)
+	s.line:SetPoint("BOTTOM", s, "BOTTOMLEFT", 10, 0)
 	s.badge = ns.Badge(s, 20)
 	s.badge:SetPoint("TOPLEFT", 0, -1)
-	s.text = ns.Text(s, "GameFontNormal")
-	s.text:SetPoint("TOPLEFT", 28, -1)
-	s.text:SetWidth(INNER - 50)
+	s.chip = ns.Chip(s, 22)
+	s.chip:SetPoint("TOPLEFT", 27, 0)
+	s.text = ns.Text(s, "GameFontHighlight")
+	s.text:SetTextColor(0.72, 0.69, 0.63)
+	s.text:SetPoint("TOPLEFT", STEP, 0)
+	s.text:SetWidth(INNER - 22 - STEP)
 	s.small = ns.Text(s, "GameFontHighlightSmall")
-	s.small:SetPoint("TOPLEFT", s.text, "BOTTOMLEFT", 0, -2)
-	s.small:SetWidth(INNER - 50)
-	s.small:SetTextColor(0.72, 0.69, 0.63)
+	s.small:SetPoint("TOPLEFT", s.text, "BOTTOMLEFT", 0, -3)
+	s.small:SetWidth(INNER - 22 - STEP)
+	s.small:SetTextColor(0.61, 0.58, 0.54)
 	c.steps[i] = s
 	return s
 end
 
 local function DrawCard(i, r, y)
-	local c, on = Card(i), i == picked
+	local c = Card(i)
+	local on = i == picked
 	-- (in place and shown first: text in a frame that isn't has no height to measure)
 	c:SetPoint("TOPLEFT", 0, y)
 	c:Show()
-	if on then ns.Backdrop(c, 0.17, 0.14, 0.07, 1, 0.88, 0.67, 0.17) else ns.Backdrop(c, 0.05, 0.045, 0.035, 1, 0.27, 0.25, 0.2) end
+	c.on = on
+	c:Edge()
 	c.name:SetText(Title(r))
 	c.time:SetText(ns.Time(r.total))
-	local why = Why(i, r)
-	c.why:SetText(why ~= "" and why or " ")
 	c.fare:SetText(ns.Money(r.fare))
-	local h = 9 + c.name:GetStringHeight() + 4 + c.why:GetStringHeight() + 8
+	-- what's good about it: a pill, or a line of text
+	local best = i == 1 and #routes > 1
+	local why = r.cheap and i > 1 and ns.GREEN .. "saves " .. ns.Money(r.cheap) .. "|r" or i > 1 and r.without and "If you don't have " .. ns.PlaceName(r.without) or ""
+	local tag = best or i > 1 and r.cheap
+	c.tag:SetShown(tag and true or false)
+	if best then c.tag:Look(r.cheapest and "Fastest and cheapest" or "Fastest", 0.84, 0.66, 0.38, 0.1, 0.07, 0.02)
+	elseif tag then c.tag:Look("Cheaper", 0.12, 0.3, 0.17, 0.56, 0.9, 0.63) end
+	c.why:SetText(why)
+	c.why:SetTextColor(0.61, 0.58, 0.54)
+	c.why:ClearAllPoints()
+	if tag then c.why:SetPoint("LEFT", c.tag, "RIGHT", 6, 0) else c.why:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -5) end
+	local h = math.max(10 + c.name:GetStringHeight() + (tag and 20 or why ~= "" and 5 + c.why:GetStringHeight() or 0),
+		9 + c.time:GetStringHeight() + 4 + c.fare:GetStringHeight()) + 10
+	c.rule:SetShown(on)
+	if on then
+		c.rule:SetPoint("TOPLEFT", 10, -h)
+		c.rule:SetPoint("TOPRIGHT", -10, -h)
+		h = h + 11
+	end
 	for k, l in ipairs(on and r.legs or {}) do
 		local s = Step(c, k)
 		s:SetPoint("TOPLEFT", 10, -h)
 		s:Show()
 		local text, small = ns.StepText(r.legs, k, true)
 		s.badge:Look(k, k == #r.legs and "last" or nil)
+		s.line:SetShown(k < #r.legs)
+		s.chip:Look(l)
 		s.text:SetText(text)
 		s.small:SetText(small)
-		local sh = s.text:GetStringHeight() + s.small:GetStringHeight() + 9
+		local sh = math.max(24, s.text:GetStringHeight() + 3 + s.small:GetStringHeight()) + 9
 		s:SetHeight(sh)
 		h = h + sh
 	end
@@ -453,12 +503,12 @@ local function DrawCard(i, r, y)
 			end
 		end
 	end
-	c.ask = c.ask or ns.Link(c, INNER - 48, function() asking = not asking Panel.Draw() end)
+	c.ask = c.ask or ns.Link(c, INNER - 20 - STEP, function() asking = not asking Panel.Draw() end)
 	c.missing = c.missing or {}
 	for n = 1, math.max(#c.missing, #ask) do
 		local m = c.missing[n]
 		if not m then
-			m = ns.Link(c, INNER - 48, function(self) ns.SetLearned(self.id, false) end)
+			m = ns.Link(c, INNER - 20 - STEP, function(self) ns.SetLearned(self.id, false) end)
 			m.name = ns.Text(m, "GameFontHighlightSmall")
 			m.name:SetPoint("TOPLEFT")
 			m.text:SetJustifyH("RIGHT")
@@ -469,13 +519,13 @@ local function DrawCard(i, r, y)
 		m:SetShown(asking and m.id ~= nil)
 		if asking and m.id then
 			m.name:SetText(ns.PlaceName(m.id))
-			m:SetPoint("TOPLEFT", 38, -h)
+			m:SetPoint("TOPLEFT", 10 + STEP, -h)
 			h = h + 18
 		end
 	end
 	c.ask:SetShown(#ask > 0)
 	if #ask > 0 then
-		c.ask:SetPoint("TOPLEFT", 38, -h - 2)
+		c.ask:SetPoint("TOPLEFT", 10 + STEP, -h - 1)
 		c.ask.text:SetText(asking and "Done" or "Haven't learned one of these?")
 		h = h + 22
 	end
@@ -487,58 +537,243 @@ end
 -- The panel itself
 --------------------------------------------------------------------------------
 
-local function Known()
-	local fl, h, out = ns.flights, ns.hearth, {}
+-- what to do for the addon to know the learned flights; nil once it does
+local function Learn()
+	local fl = ns.flights
+	if fl.kalimdor and fl.east then return end
 	if fl.kalimdor or fl.east then
-		out[1] = ns.GREEN .. "Learned flights:|r " .. fl.got .. " of " .. fl.all
-		if not (fl.kalimdor and fl.east) then
-			out[2] = ns.GREY .. ("Open a flight master in %s to add the ones there."):format(fl.kalimdor and "the Eastern Kingdoms" or "Kalimdor") .. "|r"
-		end
-	else
-		out[1] = ns.GREY .. "Open any flight master's map once and I'll know which flights you've learned. Until then I count them all.|r"
+		return ("Open a flight master in %s to add the flights you've learned there."):format(fl.kalimdor and "the Eastern Kingdoms" or "Kalimdor")
 	end
-	if h.inn then
-		if h.id then
-			out[#out + 1] = ns.GREEN .. "Hearthstone:|r " .. ns.PlaceName(h.id) .. (h.wait > 0 and ", ready in " .. ns.Time(h.wait) or ", ready")
-		else
-			out[#out + 1] = ns.GREEN .. "Hearthstone:|r " .. h.inn .. ns.GREY .. " (click to say where that is)|r"
-		end
-	end
-	return table.concat(out, "\n")
+	return "Open any flight master's map once and I'll know which flights you've learned. Until then I count them all."
 end
 
-local function Label(b, text) if not b:HasFocus() then b:SetText(text) b:SetCursorPosition(0) end end
+local function Label(b, text, hint)
+	if b:HasFocus() then return end
+	b:SetText(text)
+	b:SetCursorPosition(0)
+	b.hint:SetText(hint or "")
+	b.hint:SetShown(text == "")
+end
+
+-- the line of dots beside the boxes: a ring where the trip starts, smaller ones at its stops, a pin at its end
+local function Rail()
+	local r, n = body.rail, #stops + 2
+	local function mid(i) return -(i - 1) * ROWH - 15 end
+	r.ring:SetPoint("CENTER", body, "TOPLEFT", 8, mid(1))
+	r.pin:SetPoint("CENTER", body, "TOPLEFT", 8, mid(n) + 1)
+	for i = 1, 3 do
+		r.stops[i]:SetShown(i <= #stops)
+		r.stops[i]:SetPoint("CENTER", body, "TOPLEFT", 8, mid(i + 1))
+	end
+	for i, d in ipairs(r.dots) do
+		local row, k = math.floor((i - 1) / 3) + 1, (i - 1) % 3
+		d:SetShown(row < n)
+		d:SetPoint("CENTER", body, "TOPLEFT", 8, mid(row) - 12 - k * 6)
+	end
+end
+
+--------------------------------------------------------------------------------
+-- The empty planner: places to pick with one click, and how long each takes from here
+--------------------------------------------------------------------------------
+
+local CAPITALS = { A = { "Stormwind", "Ironforge", "Darnassus" }, H = { "Orgrimmar", "Undercity", "Thunder Bluff" } }
+local picks, pickKey, pickRun = {}, nil, 0
+
+local function PlanPicks(a)
+	local x, y = ns.MyPlace()
+	local key = { a or 0, a == R.HERE and math.floor(x or 0) or 0, a == R.HERE and math.floor(y or 0) or 0, C.fac, ns.hearth.id or 0,
+		ns.hearth.wait > 0 and 1 or 0, ns.flights.got, #ns.flights.marked, unpack(ns.char.recent or {}) }
+	key = table.concat(key, " ")
+	if key == pickKey then return end
+	pickKey, picks, pickRun = key, {}, pickRun + 1
+	local seen = { [a or 0] = true }
+	local function add(id, head, inn)
+		local o = id and N[id]
+		if not o or seen[id] or not o.f[C.fac] or #picks >= 7 then return end
+		seen[id] = true
+		picks[#picks + 1] = { o = o, head = head, inn = inn }
+	end
+	add(ns.hearth.id, "QUICK PICKS", true)
+	for _, name in ipairs(CAPITALS[C.fac] or {}) do
+		for _, o in ipairs(R.order) do if o.name == name and Panel.Major(o) and o.f[C.fac] then add(o.id, "QUICK PICKS") break end end
+	end
+	for _, id in ipairs(ns.char.recent or {}) do add(id, "RECENT") end
+	-- (one a frame: seven routes at once would be felt)
+	local run = pickRun
+	local function time(i)
+		local p = picks[i]
+		if run ~= pickRun or not p or to then
+			if to and run == pickRun then pickKey = nil end
+			return
+		end
+		local best = R.Solve(a, p.o.id)[1]
+		p.time = best and ns.Time(best.total) or ""
+		if p.row then p.row.time:SetText(p.time) end
+		C_Timer.After(0, function() time(i + 1) end)
+	end
+	if a then C_Timer.After(0, function() time(1) end) end
+end
+
+local function PickRow(i)
+	local r = body.picks[i]
+	if r then return r end
+	r = CreateFrame("Button", nil, body)
+	r:SetSize(INNER, 34)
+	r.hi = r:CreateTexture(nil, "HIGHLIGHT")
+	r.hi:SetAllPoints()
+	r.hi:SetColorTexture(0.84, 0.66, 0.38, 0.12)
+	r.rule = r:CreateTexture(nil, "BACKGROUND")
+	r.rule:SetColorTexture(0.84, 0.66, 0.38, 0.18)
+	r.rule:SetHeight(1)
+	r.rule:SetPoint("BOTTOMLEFT")
+	r.rule:SetPoint("BOTTOMRIGHT")
+	r.icon = r:CreateTexture(nil, "ARTWORK")
+	r.icon:SetPoint("CENTER", r, "LEFT", 15, 0)
+	r.time = ns.Text(r, "GameFontNormal", "RIGHT")
+	r.time:SetPoint("RIGHT", -6, 0)
+	r.name = ns.Text(r, "GameFontHighlight")
+	r.name:SetPoint("TOPLEFT", 34, -5)
+	r.zone = ns.Text(r, "GameFontHighlightSmall")
+	r.zone:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
+	r.zone:SetTextColor(0.61, 0.58, 0.54)
+	r:SetScript("OnClick", function() Panel.Choose("to", r.o) end)
+	body.picks[i] = r
+	return r
+end
+
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local HEARTH = "Interface\\Icons\\INV_Misc_Rune_01"
+local function DrawPicks(show, y)
+	local head, heads = nil, 0
+	for i, p in ipairs(show and picks or {}) do
+		if p.head ~= head then
+			head, heads = p.head, heads + 1
+			local h = body.heads[heads] or ns.Text(body, "GameFontNormalSmall")
+			body.heads[heads] = h
+			h:SetText(head)
+			h:SetPoint("TOPLEFT", 2, y - (heads > 1 and 10 or 2))
+			h:Show()
+			y = y - (heads > 1 and 26 or 18)
+		end
+		local r = PickRow(i)
+		p.row, r.o = r, p.o
+		r:SetPoint("TOPLEFT", 0, y)
+		r:Show()
+		r.name:SetText(p.o.name)
+		r.time:SetText(p.time or "")
+		local kind = p.inn and "Your inn" .. (ns.hearth.wait > 0 and ", hearthstone in " .. ns.Time(ns.hearth.wait) or ", hearthstone ready")
+			or p.o.inst and (p.o.raid and "raid" or "dungeon") .. (p.o.lv ~= "" and " " .. p.o.lv or "") or nil
+		r.zone:SetText(p.inn and kind or (p.o.zone ~= p.o.name and p.o.zone or "") .. (kind and (p.o.zone ~= "" and ", " or "") .. kind or ""))
+		local atlas = p.o.inst and (p.o.raid and "Raid" or "Dungeon")
+		r.icon:SetTexCoord(0, 1, 0, 1)
+		r.icon:SetVertexColor(1, 1, 1, 1)
+		if p.inn then
+			r.icon:SetTexture(HEARTH)
+			r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			r.icon:SetSize(20, 20)
+		elseif atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
+			r.icon:SetAtlas(atlas)
+			r.icon:SetSize(22, 22)
+		else
+			r.icon:SetTexture(CIRCLE)
+			if C.fac == "A" then r.icon:SetVertexColor(0.27, 0.5, 0.9, 1) else r.icon:SetVertexColor(0.8, 0.22, 0.18, 1) end
+			r.icon:SetSize(10, 10)
+		end
+		y = y - 34
+	end
+	for i = (show and #picks or 0) + 1, #body.picks do body.picks[i]:Hide() end
+	for i = heads + 1, #body.heads do body.heads[i]:Hide() end
+	return y
+end
+
+-- the gear's page: what the addon knows and how it behaves. Gives back where it ends
+local function DrawSettings(y)
+	local s = body.set
+	s:SetShown(settings)
+	boxes.inn:SetShown(settings and body.picking and true or false)
+	if not settings then return y end
+	s:SetPoint("TOPLEFT", 0, y)
+	Panel.Label()
+	local fl, h, at = ns.flights, ns.hearth, -30
+	s.known:SetText((fl.kalimdor or fl.east) and ns.GREEN .. "Learned flights:|r " .. fl.got .. " of " .. fl.all or ns.GREEN .. "Learned flights:|r not read yet")
+	s.known:SetPoint("TOPLEFT", 2, at)
+	at = at - s.known:GetStringHeight() - 10
+	-- (class spells and engineering, found by themselves)
+	local own = {}
+	for label in pairs(C.tele) do
+		if label ~= "Hearthstone" then own[#own + 1] = label:gsub("^Teleport: ", "") .. (C.cool[label] and " (on cooldown)" or "") end
+	end
+	if C.gnome then own[#own + 1] = R.TRANSPONDER end
+	if C.druid then own[#own + 1] = "druid flights from Moonglade" end
+	table.sort(own)
+	s.tele:SetText(ns.GREEN .. "Teleports and travel items:|r " .. (#own > 0 and table.concat(own, ", ") or "none on this character"))
+	s.tele:SetPoint("TOPLEFT", 2, at)
+	at = at - s.tele:GetStringHeight() - 10
+	s.inn:SetShown(h.inn ~= nil)
+	if h.inn then
+		s.inn.text:SetText("|cffffffffYour inn:|r " .. (h.id and "|cffffffff" .. ns.PlaceName(h.id) .. "|r  Change" or h.inn .. " (click to say where that is)"))
+		s.inn:SetPoint("TOPLEFT", 2, at)
+		at = at - 22
+	end
+	if body.picking then
+		Label(boxes.inn, "", "Its town")
+		boxes.inn.x:Hide()
+		boxes.inn:SetPoint("TOPLEFT", 0, y + at)
+		at = at - 38
+	end
+	s.places:SetPoint("TOPLEFT", 2, at)
+	at = at - 26
+	s.note:SetPoint("TOPLEFT", 2, at)
+	at = at - s.note:GetStringHeight() - 8
+	s:SetHeight(-at)
+	return y + at
+end
+
+local function Foot()
+	local h, fl = ns.hearth, ns.flights
+	f.hearth:SetShown(h.inn ~= nil)
+	f.hearth.text:SetText(h.id and ns.PlaceName(h.id) .. (h.wait > 0 and ", ready in " .. ns.Time(h.wait) or ", ready") or "Where's your inn?")
+	f.learned:SetText((fl.kalimdor or fl.east) and fl.got .. " of " .. fl.all .. " flights" or "")
+end
+
+-- as tall as what's in it, up to the map's height
+local function Fit()
+	f:SetHeight(math.max(160, math.min(tallest, HEAD + body:GetHeight() + FOOT)))
+	local view = body:GetParent()
+	view:SetVerticalScroll(math.max(0, math.min(view:GetVerticalScroll(), HEAD + body:GetHeight() + FOOT - f:GetHeight())))
+end
 
 function Panel.Draw()
 	if not f or not f:IsShown() then return end
 	local a = here and ns.MyPlace()
 	local at
 	if a then at = N[Start()] end
-	Label(boxes.from, here and "Where I am" .. (at and at.name ~= "" and " (" .. at.name .. ")" or "") or from and N[from].name or "")
-	Label(boxes.to, to and N[to].name or "")
-	body.swap:SetPoint("TOPRIGHT", 0, -(#stops + 1) * ROWH / 2 + 7)
+	Label(boxes.from, here and "Where I am" .. (at and at.name ~= "" and " (" .. at.name .. ")" or "") or from and N[from].name or "", "Choose a start")
+	Label(boxes.to, to and N[to].name or "", "Where to?")
+	boxes.from.x:SetShown(not here)
+	boxes.to.x:SetShown(to ~= nil)
+	body.swap:SetPoint("CENTER", body, "TOPRIGHT", -11, -(#stops + 1) * ROWH / 2 - 15)
+	Rail()
 	local y = -36
-	boxes.from:SetPoint("TOPLEFT", 0, 0)
+	boxes.from:SetPoint("TOPLEFT", RAIL, 0)
 	for i = 1, 3 do
 		local b = boxes[i]
 		b:SetShown(stops[i] ~= nil)
 		if stops[i] ~= nil then
-			Label(b, stops[i] and N[stops[i]].name or "")
-			b:SetPoint("TOPLEFT", 0, y)
+			Label(b, stops[i] and N[stops[i]].name or "", "Choose a stop")
+			b:SetPoint("TOPLEFT", RAIL, y)
 			y = y - 36
 		end
 	end
-	boxes.to:SetPoint("TOPLEFT", 0, y)
-	y = y - 40
-	body.known:SetText(Known())
-	body.known:SetPoint("TOPLEFT", 1, y)
-	body.inn:SetShown(ns.hearth.inn ~= nil)
-	y = y - body.known:GetStringHeight() - 8
-	boxes.inn:SetShown(body.picking and true or false)
-	if body.picking then
-		Label(boxes.inn, "")
-		boxes.inn:SetPoint("TOPLEFT", 0, y)
-		y = y - 36
+	boxes.to:SetPoint("TOPLEFT", RAIL, y)
+	y = DrawSettings(y - 42)
+	-- how to get the learned flights in
+	local learn = not settings and Learn()
+	body.learn:SetShown(learn and true or false)
+	if learn then
+		body.learn:SetText(learn)
+		body.learn:SetPoint("TOPLEFT", 2, y)
+		y = y - body.learn:GetStringHeight() - 10
 	end
 	-- the flight points the player said aren't learned: a click takes that back
 	local marked = ns.flights.marked
@@ -548,45 +783,52 @@ function Panel.Draw()
 		m:SetShown(id ~= nil)
 		if id then
 			m.id = i <= MARKS and id or nil
-			m.text:SetText(m.id and ns.GREY .. "Not learned:|r |cffffffff" .. ns.PlaceName(id) .. "|r  Undo" or ns.GREY .. ("and %d more, greyed on the map|r"):format(#marked - MARKS))
-			m:SetPoint("TOPLEFT", 1, y)
+			m.text:SetText(m.id and ns.GREY .. "Not learned:|r |cffffffff" .. ns.PlaceName(id) .. "|r  Undo" or ns.GREY .. ("and %d more|r"):format(#marked - MARKS))
+			m:SetPoint("TOPLEFT", 2, y)
 			y = y - 17
 		end
 	end
 	if marked[1] then y = y - 5 end
 	local start = here and at or from
 	local trip = ns.Trip.Active()
-	local say = not to and (trip and "You're on your way to " .. ns.PlaceName(trip.to) .. ". The map shows what's left of the trip." or "Choose where you want to go.")
-		or not start and (here and "The game doesn't say where you are right now. Choose a start instead." or "Choose where you start.")
-		or #routes == 0 and ((from or at and at.id) == to and "You're already there." or "I can't find a route between these two.") or ""
+	local say = settings and "" or not start and (here and "The game doesn't say where you are right now. Choose a start instead." or "Choose where you start.")
+		or not to and (trip and "You're on your way to " .. ns.PlaceName(trip.to) .. ". The map shows what's left of the trip." or "")
+		or to and #routes == 0 and ((from or at and at.id) == to and "You're already there." or "I can't find a route between these two.") or ""
 	body.say:SetText(say)
 	body.say:SetShown(say ~= "")
 	if say ~= "" then
-		body.say:SetPoint("TOPLEFT", 1, y - 4)
+		body.say:SetPoint("TOPLEFT", 2, y - 2)
 		y = y - body.say:GetStringHeight() - 14
 	end
-	local shown = say == "" and #routes or 0
+	y = DrawPicks(not settings and not to, y)
+	local shown = not settings and to and say == "" and #routes or 0
 	for i = 1, shown do y = DrawCard(i, routes[i], y) end
 	for i = shown + 1, #cards do cards[i]:Hide() end
-	body.go:SetEnabled(shown > 0)
-	body.go:SetText(trip and "Start this trip" or "Start trip")
-	body.add:SetEnabled(#stops < 3)
-	body.go:SetPoint("TOPLEFT", 0, y - 4)
-	body.add:SetPoint("TOPLEFT", INNER / 2 + 4, y - 4)
-	y = y - 34
-	body.note:SetPoint("TOPLEFT", 1, y - 4)
-	y = y - 8 - body.note:GetStringHeight()
-	Panel.Label()
-	body.places:SetPoint("TOPLEFT", 1, y - 6)
-	y = y - 24
-	body:SetHeight(-y)
+	local going = not settings and (to or #stops > 0) and true or false
+	body.go:SetShown(going)
+	body.add:SetShown(going)
+	if going then
+		body.go:On(shown > 0)
+		body.go.text:SetText(trip and "Start this trip" or "Start trip")
+		body.add:On(#stops < 3)
+		body.go:SetPoint("TOPLEFT", 0, y - 3)
+		body.add:SetPoint("TOPLEFT", INNER / 2 + 4, y - 3)
+		y = y - 33
+	end
+	body:SetHeight(-y + 8)
+	Foot()
+	Fit()
 end
 
 -- plan again and draw. fit: move the map to the new route
 Refresh = function(fit)
 	if not f then return end
 	Plan()
-	if fit then ns.Places.Close() end
+	if fit then
+		ns.Places.Close()
+		settings = false
+	end
+	if not to then PlanPicks(Start()) end
 	Panel.Draw()
 	Panel.Places()
 	if #routes > 0 then
@@ -632,7 +874,8 @@ local function Side()
 		tab:SetPoint("TOPLEFT", map, "TOPLEFT", 6, -70)
 		h = h - 110
 	end
-	f:SetHeight(math.max(320, math.min(h, UIParent:GetHeight() - 40)))
+	tallest = math.max(320, math.min(h, UIParent:GetHeight() - 40))
+	Fit()
 end
 
 -- one button on the map: not this addon's own while the player has the planner's on OpenMap's (starred in its menu)
@@ -669,31 +912,54 @@ function Panel.Open()
 	elseif ToggleWorldMap then ToggleWorldMap() end
 end
 
+-- the gear's page. inn: with the box to say which town the inn is in
+function Panel.Settings(on, inn)
+	settings, body.picking = on, inn or false
+	Panel.Draw()
+end
+
 local function Build()
 	f = CreateFrame("Frame", "FlightMasterForeverPanel", UIParent, "BackdropTemplate")
 	f:SetSize(WIDTH, 700)
 	f:SetFrameStrata("HIGH")
 	f:EnableMouse(true)
-	ns.Backdrop(f, 0.1, 0.09, 0.07, 0.97)
+	ns.Glass(f)
 	f:Hide()
-	local bar = f:CreateTexture(nil, "BORDER")
-	bar:SetColorTexture(0.2, 0.185, 0.16, 1)
-	bar:SetPoint("TOPLEFT", 1, -1)
-	bar:SetPoint("TOPRIGHT", -1, -1)
-	bar:SetHeight(24)
-	local title = ns.Text(f, "GameFontNormal", "CENTER")
-	title:SetPoint("TOP", 0, -7)
+	local crest = f:CreateTexture(nil, "ARTWORK")
+	crest:SetTexture("Interface\\TargetingFrame\\UI-PVP-" .. (C.fac == "H" and "Horde" or "Alliance"))
+	crest:SetTexCoord(0.03, 0.6, 0.03, 0.6)
+	crest:SetSize(26, 26)
+	crest:SetPoint("TOPLEFT", 10, -4)
+	local title = ns.Text(f, "GameFontNormalLarge")
+	title:SetPoint("TOPLEFT", 42, -9)
 	title:SetText("Flight Master: Forever")
-	local x = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-	x:SetSize(24, 24)
-	x:SetPoint("TOPRIGHT", -1, -1)
-	x:SetScript("OnClick", function() Panel.Set(false) end)
+	ns.IconButton(f, "Close", 14, function() Panel.Set(false) end):SetPoint("TOPRIGHT", -6, -6)
+	for _, at in ipairs({ { "TOP", -34 }, { "BOTTOM", FOOT - 2 } }) do
+		local rule = f:CreateTexture(nil, "ARTWORK")
+		rule:SetColorTexture(0.84, 0.66, 0.38, 0.25)
+		rule:SetHeight(1)
+		rule:SetPoint(at[1] .. "LEFT", 1, at[2])
+		rule:SetPoint(at[1] .. "RIGHT", -1, at[2])
+	end
 
-	tab = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
+	-- along the bottom: the hearthstone, the learned flights and the settings
+	f.hearth = ns.Link(f, 150, function() Panel.Settings(true, not ns.hearth.id) end)
+	f.hearth:SetPoint("BOTTOMLEFT", 12, 6)
+	f.hearth.text:ClearAllPoints()
+	f.hearth.text:SetPoint("LEFT", 21, 0)
+	local stone = f.hearth:CreateTexture(nil, "ARTWORK")
+	stone:SetTexture("Interface\\Icons\\INV_Misc_Rune_01")
+	stone:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	stone:SetSize(15, 15)
+	stone:SetPoint("LEFT")
+	f.learned = ns.Text(f, "GameFontHighlightSmall", "RIGHT")
+	f.learned:SetTextColor(0.61, 0.58, 0.54)
+	f.learned:SetPoint("BOTTOMRIGHT", -40, 9)
+	ns.IconButton(f, "Gear", 15, function() Panel.Settings(not settings) end, "Settings"):SetPoint("BOTTOMRIGHT", -8, 3)
+
+	tab = ns.Button(UIParent, "Flight Master", 104, 24, false, function() Panel.Set(true) end)
 	tab:SetFrameStrata("HIGH")
-	tab:SetSize(104, 24)
-	tab:SetText("Flight Master")
-	tab:SetScript("OnClick", function() Panel.Set(true) end)
+	ns.Glass(tab, 0.92)
 	tab:SetScript("OnEnter", function()
 		if not (OpenMapAPI and OpenMapAPI.RegisterMenuToggle) then return end
 		GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
@@ -706,8 +972,8 @@ local function Build()
 
 	-- everything under the title scrolls with the mouse wheel when it's taller than the panel
 	local view = CreateFrame("ScrollFrame", nil, f)
-	view:SetPoint("TOPLEFT", PAD, -36)
-	view:SetPoint("BOTTOMRIGHT", -PAD, 8)
+	view:SetPoint("TOPLEFT", PAD, -HEAD)
+	view:SetPoint("BOTTOMRIGHT", -PAD, FOOT)
 	view:EnableMouseWheel(true)
 	body = CreateFrame("Frame", nil, view)
 	body:SetSize(INNER, 10)
@@ -721,8 +987,8 @@ local function Build()
 	local CITY = { [-104] = true, [-108] = true }
 	local function major(o) return (o.fp or o.inst or CITY[o.id]) and not o.druid end
 	Panel.Major = major
-	boxes.from = Box("FROM", function(o) here = o and o.here or false from = o and o.id or nil end, HEREITEM, major)
-	boxes.to = Box("TO", function(o) to = o and o.id or nil end, nil, major)
+	boxes.from = Box("FROM", function(o) here = not o or o.here or false from = o and o.id or nil end, HEREITEM, major)
+	boxes.to = Box("TO", function(o) to = o and o.id or nil if to then Remember(to) end end, nil, major)
 	for i = 1, 3 do
 		-- (a stop taken away closes the gap; an emptied one goes too)
 		boxes[i] = Box("STOP", function(o) if o then stops[i] = o.id else table.remove(stops, i) end end, nil, major)
@@ -733,75 +999,70 @@ local function Build()
 	Grip(boxes.from, function() return 1 end)
 	Grip(boxes.to, function() return #stops + 2 end)
 	for i = 1, 3 do Grip(boxes[i], function() return i + 1 end) end
-	body.swap = CreateFrame("Button", nil, body)
-	body.swap:SetSize(24, 44)
-	for i, way in ipairs({ "Up", "Down" }) do
-		local t = body.swap:CreateTexture(nil, "ARTWORK")
-		t:SetTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. way .. "Button-Up")
-		t:SetTexCoord(0.2, 0.8, 0.2, 0.8)
-		t:SetSize(18, 18)
-		t:SetPoint("CENTER", 0, i == 1 and 10 or -10)
+	body.swap = ns.IconButton(body, "Swap", 20, function() Panel.Swap() end, "Swap start and destination")
+	local rail = { stops = {}, dots = {} }
+	body.rail = rail
+	rail.ring = ns.Icon(body, "Ring", 13, 0.93, 0.9, 0.85)
+	rail.pin = ns.Icon(body, "Pin", 19, 0.84, 0.22, 0.18)
+	for i = 1, 3 do rail.stops[i] = ns.Icon(body, "Ring", 9, 0.84, 0.66, 0.38) end
+	for i = 1, 12 do
+		local d = body:CreateTexture(nil, "ARTWORK")
+		d:SetTexture("Interface\\Buttons\\WHITE8X8")
+		d:SetVertexColor(0.61, 0.58, 0.54, 1)
+		d:SetSize(2, 2)
+		rail.dots[i] = d
 	end
-	body.swap:SetScript("OnClick", Panel.Swap)
-	body.swap:SetScript("OnEnter", function()
-		GameTooltip:SetOwner(body.swap, "ANCHOR_RIGHT")
-		GameTooltip:AddLine("Swap start and destination", 1, 1, 1)
-		GameTooltip:Show()
-	end)
-	body.swap:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	body.picks, body.heads = {}, {}
 	body.marks = {}
 	for i = 1, MARKS + 1 do
 		body.marks[i] = ns.Link(body, INNER - 2, function(self) if self.id then ns.SetLearned(self.id, nil) end end)
 	end
-	body.places = ns.Link(body, INNER - 2, function()
+	body.learn = ns.Text(body, "GameFontHighlightSmall")
+	body.learn:SetWidth(INNER - 4)
+	body.learn:SetTextColor(0.66, 0.63, 0.59)
+
+	local set = CreateFrame("Frame", nil, body)
+	set:SetWidth(INNER)
+	body.set = set
+	set.head = ns.Text(set, "GameFontNormal")
+	set.head:SetPoint("TOPLEFT", 2, -4)
+	set.head:SetText("Settings")
+	local back = ns.Link(set, 60, function() Panel.Settings(false) end)
+	back:SetPoint("TOPRIGHT", -2, -5)
+	back.text:SetJustifyH("RIGHT")
+	back.text:SetText("Done")
+	set.known = ns.Text(set, "GameFontHighlightSmall")
+	set.known:SetWidth(INNER - 4)
+	set.tele = ns.Text(set, "GameFontHighlightSmall")
+	set.tele:SetWidth(INNER - 4)
+	set.tele:SetSpacing(2)
+	set.inn = ns.Link(set, INNER - 4, function() body.picking = not body.picking Panel.Draw() end)
+	set.places = ns.Link(set, INNER - 4, function()
 		ns.db.places = ns.db.places == false
 		ns.Places.Close()
 		Panel.Draw()
 		Panel.Places()
 	end)
-
-	local version = ns.Text(body.places, "GameFontDisableSmall", "RIGHT")
-	version:SetPoint("TOPRIGHT")
-	version:SetText(ns.Read(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, "FlightMasterForever", "Version") or "")
-
-	body.known = ns.Text(body, "GameFontHighlightSmall")
-	body.known:SetWidth(INNER - 2)
-	body.known:SetSpacing(3)
-	body.inn = CreateFrame("Button", nil, body)
-	body.inn:SetPoint("BOTTOMLEFT", body.known, "BOTTOMLEFT")
-	body.inn:SetPoint("BOTTOMRIGHT", body.known, "BOTTOMRIGHT")
-	body.inn:SetHeight(16)
-	body.inn:SetScript("OnClick", function() body.picking = not body.picking Panel.Draw() end)
-	body.inn:SetScript("OnEnter", function()
-		GameTooltip:SetOwner(body.inn, "ANCHOR_RIGHT")
-		GameTooltip:AddLine("Your inn: " .. (ns.hearth.inn or ""), 1, 0.82, 0)
-		GameTooltip:AddLine("Click to choose the town it's in, if this isn't right.", 1, 1, 1, true)
-		GameTooltip:Show()
-	end)
-	body.inn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	set.note = ns.Text(set, "GameFontDisableSmall")
+	set.note:SetWidth(INNER - 4)
+	set.note:SetSpacing(3)
+	set.note:SetText("Times are estimates. Prices are before reputation discounts.\nVersion "
+		.. (ns.Read(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, "FlightMasterForever", "Version") or "?"))
 	body.say = ns.Text(body, "GameFontHighlight")
 	body.say:SetWidth(INNER - 2)
-	body.go = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
-	body.go:SetSize(INNER / 2 - 4, 26)
-	body.go:SetScript("OnClick", function()
+	body.go = ns.Button(body, "Start trip", INNER / 2 - 4, 26, true, function()
 		if not routes[picked] then return end
 		local via = {}
 		for _, s in ipairs(stops) do if s then via[#via + 1] = s end end
 		ns.Trip.Start(routes[picked], to, via)
 	end)
-	body.add = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
-	body.add:SetSize(INNER / 2 - 4, 26)
-	body.add:SetText("Add stop")
-	body.add:SetScript("OnClick", function()
+	body.add = ns.Button(body, "+ Add stop", INNER / 2 - 4, 26, false, function()
 		if #stops < 3 then
 			stops[#stops + 1] = false
 			Panel.Draw()
 			boxes[#stops]:SetFocus()
 		end
 	end)
-	body.note = ns.Text(body, "GameFontDisableSmall")
-	body.note:SetWidth(INNER - 2)
-	body.note:SetText("Times are estimates. Prices are before reputation discounts.")
 end
 
 function Panel.Attach()

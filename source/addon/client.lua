@@ -33,7 +33,7 @@ local function New(kind, parent, name)
 	if name then _G[name] = o end
 	return o
 end
-local TEMPLATES = { BackdropTemplate = 1, UIPanelButtonTemplate = 1, UIPanelCloseButton = 1 }
+local TEMPLATES = { BackdropTemplate = 1, UIPanelButtonTemplate = 1 }
 CreateFrame = function(kind, name, parent, template)
 	assert(not template or TEMPLATES[template], "template " .. tostring(template))
 	local f = New(kind, parent, name)
@@ -142,7 +142,9 @@ function M:CreateTexture(_, layer) local t = New("Texture", self) t.layer = laye
 function M:CreateLine(_, layer, _, sub) local t = New("Line", self) t.layer, t.sub = layer, sub return t end
 function M:CreateFontString(_, layer, font) local t = New("FontString", self) t.layer, t.font = layer, assert(FONT[font], font) return t end
 function M:SetColorTexture(...) self.color = { ... } end
-function M:SetTexCoord() end
+function M:SetTexCoord(l, r, t, b) self.coord = { l, r, t, b } end
+function M:SetShadowOffset(x) self.flat = x == 0 end
+function M:GetStringWidth() return (self:Size("w")) end
 function M:SetHitRectInsets(...) self.hit = { ... } end
 function M:SetDesaturated(v) self.grey = v end
 function M:SetTexture(p) self.tex = p end
