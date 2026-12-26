@@ -175,13 +175,13 @@ do("""function PINOF(f) local l, b, w, h = f:Rect() local best, bd
 pinned = lambda: {G.ns.Router.N[ev("PINOF")(f)[0]].name for f in ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.back and f.kind == 'Button' and f:IsVisible() then t[#t + 1] = f end end return t end)()").values()}
 click = lambda name: ev(pin)(name).Fire(ev(pin)(name), "OnClick", "LeftButton")
 card = lambda: plain(ev("FlightMasterForeverPlace and FlightMasterForeverPlace:IsVisible() and Texts(FlightMasterForeverPlace) or ''"))
-names = pinned(); check("flight points and towns are on the map, dungeons aren't", {"Lakeshire", "Booty Bay", "Goldshire"} <= names and "The Deadmines" not in names)
+names = pinned(); check("only flight points are on the map", {"Lakeshire", "Booty Bay"} <= names and all(any(o.name == n and o.fp for o in G.ns.Router.order.values()) for n in names))
 check("each icon is on its place", max(ev("PINOF")(f)[1] for f in ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.back and f.kind == 'Button' and f:IsVisible() then t[#t + 1] = f end end return t end)()").values()) < 1)
 click("Booty Bay"); t = card(); print("   ", t.replace("\n", " | "))
 check("a click shows the place and its direct flights", "Stranglethorn, flight point" in t and "Darkshire" in t and "direct flights" in t and "Also 1 boat from here" in t); shot("7-place")
 do('Click("Go here") Wait(1)'); check("Go here plans the trip", "Boat" not in panel().split("Fastest")[0] and "Fly to Booty Bay" in panel() and card() == "")
 click("Gadgetzan"); do('Click("Start here") Wait(1)'); check("Start here sets the start", "Gadgetzan | FROM" in panel().replace("\n", " | "))
-do('TO:SetFocus() Wait(1)'); names = pinned(); check("filling in a box shows the dungeons too", "The Deadmines" in names)
+do('TO:SetFocus() Wait(1)'); names = pinned(); check("filling in a box shows the dungeons too, but no towns", "The Deadmines" in names and all(any(o.name == n and (o.fp or o.inst) for o in G.ns.Router.order.values()) for n in names) and "Goldshire" not in names)
 click("The Deadmines"); do("Wait(1)"); check("and a click fills it in", "The Deadmines | TO" in panel().replace("\n", " | ") and "The Deadmines" not in pinned())
 do('Click("Places on the map") Wait(1)'); check("the places can be hidden", not pinned()); do('Click("Places on the map") Wait(1)')
 

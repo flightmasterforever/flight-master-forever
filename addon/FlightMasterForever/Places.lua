@@ -24,7 +24,7 @@ local function look(p, o)
 		p.icon:SetTexture("Interface\\TaxiFrame\\UI-Taxi-Icon-Green")
 	else
 		p.icon:SetTexture(CIRCLE)
-		if kind then p.icon:SetVertexColor(0.6, 0.35, 0.9) else p.icon:SetVertexColor(0.95, 0.88, 0.7) end
+		p.icon:SetVertexColor(0.6, 0.35, 0.9)
 		p.icon:ClearAllPoints()
 		p.icon:SetPoint("TOPLEFT", 4, -4)
 		p.icon:SetPoint("BOTTOMRIGHT", -4, 4)
@@ -33,7 +33,7 @@ end
 
 local function kindOf(o)
 	if o.inst then return (o.raid and "Raid" or "Dungeon") .. (o.lv ~= "" and ", level " .. o.lv or "") end
-	return o.druid and "Druid flight point" or o.fp and "Flight point" or "Town"
+	return o.druid and "Druid flight point" or "Flight point"
 end
 local function where(o)
 	local kind = kindOf(o)
@@ -99,7 +99,8 @@ function P.Place(canvas, scale, level, at)
 	end
 end
 
--- which places to show. box: the one being filled in (all the places it takes, dungeons too)
+-- which places to show: flight points, and dungeons and raids while a box that takes them is being filled in (box).
+-- Towns and docks without a flight master aren't on the map, only in the search
 function P.Update(open, box)
 	wanted = open and box or nil
 	shown = {}
@@ -107,7 +108,7 @@ function P.Update(open, box)
 		for _, o in ipairs(R.order) do
 			local ok
 			if wanted then ok = wanted.only(o) else ok = not o.inst and (not o.druid or C.druid) end
-			if ok and o.f[C.fac] then shown[o.id] = o end
+			if ok and (o.fp or o.inst) and o.f[C.fac] then shown[o.id] = o end
 		end
 	end
 	if card and (not open or wanted) then card:Hide() end
