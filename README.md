@@ -10,7 +10,7 @@ Unofficial, non-commercial fan project. Not affiliated with or endorsed by Blizz
 ```
 docs/      the finished website. GitHub Pages serves this folder
 source/    everything needed to change and rebuild it
-addon/     the planner as an in-game addon (first test version)
+addon/     the planner as an in-game addon
 ```
 
 ### docs/
