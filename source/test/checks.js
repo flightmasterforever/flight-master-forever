@@ -217,6 +217,10 @@
   spot("A", "Ironforge", "Ratchet", (r, g) => !r.none);
   spot("A", "Stormwind", "Valanaar", has("Skyship Valanaar"));
   spot("H", "Orgrimmar", "Shen'dar Village", has("Skyship Valanaar"));
+  // each faction has a skyship of its own: Dalaran's for the Alliance, Mulgore's for the Horde
+  const via = (yes, no) => (r, g) => g.includes(yes) && !g.includes(no) && g.includes("Skyship");
+  for (const a of ["Stormwind", "Gadgetzan", "Auberdine"]) spot("A", a, "Valanaar", via("Dalaran Skydock", "Skywatcher"));
+  for (const a of ["Undercity", "Hammerfall", "Orgrimmar"]) spot("H", a, "Valanaar", via("Skywatcher", "Dalaran Skydock"));
   spot("H", "Valanaar", "Thunder Bluff", (r, g) => !r.none);
   spot("H", "Thendal Village", "Undercity", (r, g) => !r.none);
   // ---------- F. trips with stops: the planner's trip against every way of sharing out the teleports ----------
