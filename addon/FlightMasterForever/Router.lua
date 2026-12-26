@@ -369,9 +369,10 @@ end
 -- The cheaper route: searched at a few rates (seconds a copper is worth), and shown when it's worth it (WorthIt)
 local CHEAP_W, CHEAP_MIN, CHEAP_PART, CHEAP_MAXT, CHEAP_TPART, NEAR = { 0.6, 0.3, 0.15, 0.075 }, 100, 0.2, 300, 0.5, 30
 local REBOOK = 30       -- landing to book again has to beat flying on by this much
--- a teleport nearly off cooldown is offered with the wait for it counted in: up to WAIT_MAX, and when it's still
--- WAIT_WORTH quicker than going without
-local WAIT_MAX, WAIT_WORTH = 600, 60
+-- the hearthstone and the engineers' devices are gone for an hour or more once used: one has to beat going without by
+-- STONE seconds. Nearly off cooldown it's offered too, with the wait for it counted in, up to WAIT_MAX
+local WAIT_MAX, STONE = 600, 60
+local STONES = { Hearthstone = true, ["Ultrasafe Transporter: Gadgetzan"] = true, ["Dimensional Ripper - Everlook"] = true }
 R.WAIT_MAX = WAIT_MAX
 local RIDE = 300        -- a boat, zeppelin or the tram, the wait included
 
@@ -385,7 +386,12 @@ end
 local function waits(r)
 	for _, l in ipairs(r.legs) do if l.wait then return true end end
 end
-local function wt(r) return r.total + rebooks(r) * REBOOK + (waits(r) and WAIT_WORTH or 0) end
+local function stones(r)
+	local n = 0
+	for _, l in ipairs(r.legs) do if l.kind == "tele" and STONES[l.label] then n = n + 1 end end
+	return n
+end
+local function wt(r) return r.total + rebooks(r) * REBOOK + stones(r) * STONE end
 local function WorthIt(c, f)
 	local save, dt = f.fare - c.fare, max(0, wt(c) - wt(f))
 	return save >= CHEAP_MIN and save >= f.fare * CHEAP_PART and dt <= CHEAP_MAXT and dt <= f.total * CHEAP_TPART and save / 100 >= dt / 60
@@ -488,8 +494,9 @@ local function graph(opt)
 		local function T(id, label)
 			if not C.tele[label] or not id or not vis(id) or id == from then return end
 			local wait = opt.used and opt.used[label]
-			if not wait then add(from, id, 10, "tele", label, 0, 10)
-			elseif wait ~= true and wait <= WAIT_MAX then add(from, id, wait + 10 + WAIT_WORTH, "tele", label, 0, wait + 10, nil, nil, wait) end
+			local worth = STONES[label] and STONE or 0
+			if not wait then add(from, id, 10 + worth, "tele", label, 0, 10)
+			elseif wait ~= true and wait <= WAIT_MAX then add(from, id, wait + 10 + worth, "tele", label, 0, wait + 10, nil, nil, wait) end
 		end
 		T(C.tele.Hearthstone, "Hearthstone")
 		if C.fac == "A" then
@@ -848,10 +855,10 @@ function R.LegPoints(l)
 end
 
 -- a point of the website's map in the game's world: continent (0, 1), yards north, yards west. Nil on Zephras Isle,
--- which has no place on the game's world map
-function R.World(x, y)
+-- which has no place on the game's world map (sea: the open water there, for a line that passes over it)
+function R.World(x, y, sea)
 	local i = D.isle
-	if x >= i[1] and x <= i[1] + i[3] and y >= i[2] and y <= i[2] + i[4] then return end
+	if not sea and x >= i[1] and x <= i[1] + i[3] and y >= i[2] and y <= i[2] + i[4] then return end
 	local c = x < 1700 and 1 or 0
 	local k = D.yards[c]
 	return c, k[1] - y * k[2], k[3] - x * k[4]

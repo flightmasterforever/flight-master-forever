@@ -1,4 +1,5 @@
-"""The addon's own pictures (addon/FlightMasterForever/Art): the website's icons in white, colored by the addon, and the
+"""The addon's own pictures (addon/FlightMasterForever/Art): the website's icons in white, colored by the addon, the
+ring and the pin at the ends of a route, and the
 rounded corners of its boxes. Nothing in there comes from the game's files.
 
     python art.py        (needs pillow and playwright; CHROME: a Chromium to use instead of playwright's own)
@@ -25,6 +26,14 @@ ICONS = {
     "Chip": '<svg viewBox="0 0 24 24" fill="#fff"><rect x=".5" y=".5" width="23" height="23" rx="5.500"/></svg>',
 }
 
+# the ends of the route on the map, in their own colors, as the website draws them: the ring at the start (with a flight
+# point's dot in it) and the red pin standing on the destination
+MARKS = {
+    "Start": '<svg viewBox="-14.500 -14.500 29 29"><circle r="8.500" fill="#ffc229"/><circle r="5.600" fill="#f2d3a0"/>'
+             '<circle r="11" fill="none" stroke="#fff" stroke-width="5.500"/><circle r="11" fill="none" stroke="#1b1208" stroke-width="3"/></svg>',
+    "End": '<svg viewBox="-3.100 -1 20.200 20.200">' + re.search(r'(<path d="M7 0a7[^>]*fill="#d9412b"[^>]*/>)', app)[1] + "</svg>",
+}
+
 def disc():
     """A small filled circle: a quarter of it is a box's rounded corner. (Small: the game doesn't smooth a picture it shrinks a lot.)"""
     n = 16
@@ -32,17 +41,18 @@ def disc():
     ImageDraw.Draw(big).ellipse((0, 0, n * 16 - 1, n * 16 - 1), fill=255)
     return big.resize((n, n), Image.BOX)
 
-def save(name, alpha):
-    im = Image.new("RGBA", alpha.size, (255, 255, 255, 0)); im.putalpha(alpha)
+def save(name, alpha, color=None):
+    im = color or Image.new("RGBA", alpha.size, (255, 255, 255, 0)); im.putalpha(alpha)
     im.save(out / f"{name}.tga")
 
 out.mkdir(exist_ok=True)
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=os.environ.get("CHROME") or None)
     pg = b.new_page(viewport={"width": 64, "height": 64})
-    for name, svg in ICONS.items():
+    for name, svg in {**ICONS, **MARKS}.items():
         pg.set_content(f'<style>body{{margin:0;color:#fff}}svg{{display:block;width:64px;height:64px}}</style>{svg}')
-        save(name, Image.open(io.BytesIO(pg.screenshot(omit_background=True))).convert("RGBA").getchannel("A"))
+        im = Image.open(io.BytesIO(pg.screenshot(omit_background=True))).convert("RGBA")
+        save(name, im.getchannel("A"), im if name in MARKS else None)
     b.close()
 save("Disc", disc())
-print(len(ICONS) + 1, "pictures,", sum(f.stat().st_size for f in out.iterdir()) // 1024, "KB")
+print(len(ICONS) + len(MARKS) + 1, "pictures,", sum(f.stat().st_size for f in out.iterdir()) // 1024, "KB")
