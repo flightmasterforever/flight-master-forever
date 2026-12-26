@@ -11,6 +11,7 @@ ns.Panel = Panel
 
 local WIDTH, PAD = 340, 12
 local INNER = WIDTH - 2 * PAD
+local ROOM = 4                          -- kept free around what scrolls
 local RAIL, BOXW = 22, WIDTH - 2 * PAD - 22 - 30      -- the dots beside the boxes, and the boxes' width
 local HEAD, FOOT = 42, 30                -- the title above what scrolls, and the line below it
 local tallest = 700                      -- how tall the panel may get beside this map
@@ -732,7 +733,7 @@ end
 -- as tall as what's in it, up to the map's height
 local function Fit()
 	f:SetHeight(math.max(160, math.min(tallest, HEAD + body:GetHeight() + FOOT)))
-	local view = body:GetParent()
+	local view = body.view
 	view:SetVerticalScroll(math.max(0, math.min(view:GetVerticalScroll(), HEAD + body:GetHeight() + FOOT - f:GetHeight())))
 end
 
@@ -809,6 +810,7 @@ function Panel.Draw()
 		y = y - 33
 	end
 	body:SetHeight(-y + 8)
+	body.sheet:SetHeight(-y + 8 + ROOM)
 	Foot()
 	Fit()
 end
@@ -960,14 +962,19 @@ local function Build()
 
 	-- everything under the title scrolls with the mouse wheel when it's taller than the panel
 	local view = CreateFrame("ScrollFrame", nil, f)
-	view:SetPoint("TOPLEFT", PAD, -HEAD)
-	view:SetPoint("BOTTOMRIGHT", -PAD, FOOT)
+	-- (it cuts off what's outside it, to a pixel or so: wider and higher than the boxes in it, so no outline is on its edge)
+	view:SetPoint("TOPLEFT", PAD - ROOM, ROOM - HEAD)
+	view:SetPoint("BOTTOMRIGHT", ROOM - PAD, FOOT)
 	view:EnableMouseWheel(true)
-	body = CreateFrame("Frame", nil, view)
+	local sheet = CreateFrame("Frame", nil, view)
+	sheet:SetSize(INNER + 2 * ROOM, 10)
+	view:SetScrollChild(sheet)
+	body = CreateFrame("Frame", nil, sheet)
 	body:SetSize(INNER, 10)
-	view:SetScrollChild(body)
+	body:SetPoint("TOPLEFT", ROOM, -ROOM)
+	body.view, body.sheet = view, sheet
 	view:SetScript("OnMouseWheel", function(_, d)
-		view:SetVerticalScroll(math.max(0, math.min(math.max(0, body:GetHeight() - view:GetHeight()), view:GetVerticalScroll() - d * 40)))
+		view:SetVerticalScroll(math.max(0, math.min(math.max(0, sheet:GetHeight() - view:GetHeight()), view:GetVerticalScroll() - d * 40)))
 	end)
 
 	-- (small towns without a flight master aren't offered. Darnassus has its flight master down in Rut'theran, and

@@ -293,10 +293,17 @@ do("""function Edges() local n, bad = 0, 0
     local function sides(s) local l, _, _, _ = s.corner.TOPLEFT:Rect() local _, t, _, th = s.corner.TOPLEFT:Rect() local r, b, rw = s.corner.BOTTOMRIGHT:Rect() return { l, t + th, r + rw, b } end
     local e, i = sides(f.box.edge), sides(f.box.fill)
     for k = 1, 4 do if not whole(e[k]) or not whole(i[k]) or f.box.lined and math.abs(math.abs(e[k] - i[k]) - 1) > 0.01 then bad = bad + 1 end end end end
-  return n, bad end WorldMapFrame:Hide() WorldMapFrame:Show() ns.Panel.Set(true) ns.Panel.Plan(11, 40) Wait(1)""")
+  return n, bad end
+function Clipped() local bad = 0
+  for _, f in ipairs(FRAMES) do if f.box and f:IsVisible() then
+    local v = f.parent while v and not v.child do v = v.parent end
+    if v and v.child then local l, b, w, h = f:Rect() local vl, vb, vw, vh = v:Rect()
+      if l - vl < 2 or vl + vw - l - w < 2 or vb + vh - b - h < 2 then bad = bad + 1 end end end end
+  return bad end WorldMapFrame:Hide() WorldMapFrame:Show() ns.Panel.Set(true) ns.Panel.Plan(11, 40) Wait(1)""")
 for scale, x in ((1, 500), (1.25, 500.3), (1.25, 430.4), (.8, 611.7), (1.111, 520.5)):
     do(f"UIParent.scale = {scale} WorldMapFrame:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', {x}, -101.3) WorldMapFrame:SetSize(700, 500) ns.Panel.Plan(11, 40) Wait(1)")
     n, bad = ev("Edges()"); check(f"every box's edge is one whole pixel at scale {scale}, {x}", n >= 6 and bad == 0); print("   ", n, "boxes,", bad, "sides off")
+    check(f"no box is on the edge of what scrolls at scale {scale}, {x}", ev("Clipped()") == 0)
 do("UIParent.scale = 1")
 
 # ---- positions and cooldowns the client keeps secret ----
