@@ -605,8 +605,12 @@ local function PlanPicks(a)
 			if to and run == pickRun then pickKey = nil end
 			return
 		end
+		-- (the inn: that the hearthstone is ready, or how long the way home is without it)
+		local cool = C.cool.Hearthstone
+		if p.inn and cool then C.cool.Hearthstone = true end
 		local best = R.Solve(a, p.o.id)[1]
-		p.time = best and ns.Time(best.total) or ""
+		C.cool.Hearthstone = cool
+		p.time = best and (p.inn and best.legs[1].label == "Hearthstone" and "Ready" or ns.Time(best.total)) or ""
 		if p.row then p.row.time:SetText(p.time) end
 		C_Timer.After(0, function() time(i + 1) end)
 	end
@@ -656,7 +660,7 @@ local function DrawPicks(show, y)
 		r:Show()
 		r.name:SetText(p.o.name)
 		r.time:SetText(p.time or "")
-		local kind = p.inn and "Your inn" .. (ns.hearth.wait > 0 and ", hearthstone in " .. ns.Time(ns.hearth.wait) or ", hearthstone ready")
+		local kind = p.inn and "Your inn" .. (ns.hearth.wait > 0 and ", hearthstone in " .. ns.Time(ns.hearth.wait) or ", by hearthstone")
 			or p.o.inst and (p.o.raid and "raid" or "dungeon") .. (p.o.lv ~= "" and " " .. p.o.lv or "") or nil
 		r.zone:SetText(p.inn and kind or (p.o.zone ~= p.o.name and p.o.zone or "") .. (kind and (p.o.zone ~= "" and ", " or "") .. kind or ""))
 		local atlas = p.o.inst and (p.o.raid and "Raid" or "Dungeon")
