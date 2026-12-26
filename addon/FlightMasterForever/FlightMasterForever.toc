@@ -10,6 +10,7 @@
 ## Category: Map
 ## X-Category: Map
 ## X-Website: https://flightmasterforever.com
+## X-License: All Rights Reserved
 ## AddonCompartmentFunc: FlightMasterForever_OnAddonCompartmentClick
 
 Data.lua
