@@ -727,7 +727,7 @@ end
 local function Foot()
 	local h, fl = ns.hearth, ns.flights
 	f.hearth:SetShown(h.inn ~= nil)
-	f.hearth.text:SetText(h.id and ns.PlaceName(h.id) .. (h.wait > 0 and ", ready in " .. ns.Time(h.wait) or ", ready") or "Where's your inn?")
+	f.hearth.text:SetText(h.id and ns.PlaceName(h.id) .. (h.wait > 0 and ", ready in " .. ns.Time(h.wait) or ", ready") or "Set your inn with the gear")
 	f.learned:SetText((fl.kalimdor or fl.east) and fl.got .. " of " .. fl.all .. " flights" or "")
 end
 
@@ -958,9 +958,12 @@ local function Build()
 	ns.Rule(f, 1, 0.25, FOOT - 2, true)
 
 	-- along the bottom: the hearthstone, the learned flights and the settings
-	f.hearth = ns.Link(f, 150, function() Panel.Settings(true, not ns.hearth.id) end)
+	-- (only the gear opens the settings: the rest is there to read, and gray like it)
+	f.hearth = CreateFrame("Frame", nil, f)
+	f.hearth:SetSize(150, 16)
 	f.hearth:SetPoint("BOTTOMLEFT", 12, 6)
-	f.hearth.text:ClearAllPoints()
+	f.hearth.text = ns.Text(f.hearth, "GameFontHighlightSmall")
+	f.hearth.text:SetTextColor(0.61, 0.58, 0.54)
 	f.hearth.text:SetPoint("LEFT", 21, 0)
 	local stone = f.hearth:CreateTexture(nil, "ARTWORK")
 	stone:SetTexture("Interface\\Icons\\INV_Misc_Rune_01")
@@ -970,7 +973,7 @@ local function Build()
 	f.learned = ns.Text(f, "GameFontHighlightSmall", "RIGHT")
 	f.learned:SetTextColor(0.61, 0.58, 0.54)
 	f.learned:SetPoint("BOTTOMRIGHT", -40, 9)
-	ns.IconButton(f, "Gear", 15, function() Panel.Settings(not settings) end, "Settings"):SetPoint("BOTTOMRIGHT", -8, 3)
+	ns.IconButton(f, "Gear", 15, function() Panel.Settings(not settings, ns.hearth.inn and not ns.hearth.id) end, "Settings"):SetPoint("BOTTOMRIGHT", -8, 3)
 
 	tab = ns.Button(UIParent, "Flight Master", 104, 24, false, function() Panel.Set(true) end)
 	tab:SetFrameStrata("HIGH")

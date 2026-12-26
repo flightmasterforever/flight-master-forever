@@ -168,7 +168,8 @@ check("no longer flies to a point that isn't learned", "Fly to Booty Bay" not in
 shot("4-few-flights")
 do('PLACE = nil ns.Panel.Draw()'); check("says so when the game hides the position", "doesn't say where you are" in panel()); at(5)
 at(12); do('Event("UI_INFO_MESSAGE", 1, ERR_NEWTAXIPATH) Wait(1)'); check("a newly learned flight counts at once", ev("ns.char.learned[12]") is True); at(5)
-do('INN = "Some Far Inn" Event("HEARTHSTONE_BOUND")'); check("asks about an inn it can't place", "Where's your inn?" in panel()); do("Click(\"Where's your inn?\") Wait(1)"); check("on the gear's page", "Some Far Inn (click to say where that is)" in panel() and "Its town" in panel()); shot("11-settings")
+do('INN = "Some Far Inn" Event("HEARTHSTONE_BOUND")'); check("asks about an inn it can't place", "Set your inn with the gear" in panel())
+check("only the gear opens the settings", not ev("pcall(Click, 'Set your inn with the gear')") or "Its town" not in panel()); do("for _, f in ipairs(FRAMES) do if f.icon and f.icon.tex and f.icon.tex:find('Gear') then f:Fire('OnClick', 'LeftButton') end end Wait(1)"); check("on the gear's page", "Some Far Inn (click to say where that is)" in panel() and "Its town" in panel()); shot("11-settings")
 do('ns.SetInn(2)'); check("and remembers the answer", "Stormwind, ready" in panel()); do("Click('Done') Wait(1)")
 do("""ns.char.learned, ns.char.scanned = {}, { [1] = true }
   OpenMapCharDB = { worldmap = { flightsKnownV = 2, flightsKnown = { ["Lakeshire, Redridge"] = true, ["Booty Bay, Stranglethorn"] = true, ["Gadgetzan, Tanaris"] = true } } } ns.ReadOpenMap()""")
