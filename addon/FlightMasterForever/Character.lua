@@ -128,6 +128,22 @@ ns.On("TAXIMAP_OPENED", function()
 	ns.Changed()
 end)
 
+-- OpenMap writes down the same list for each character. Where it has seen a flight master this addon hasn't (it was
+-- installed first), its list is taken over, so there's no need to talk to one again. Its saved settings aren't part
+-- of its API: if they ever change shape, nothing is taken
+function ns.ReadOpenMap()
+	local om = type(OpenMapCharDB) == "table" and OpenMapCharDB.worldmap
+	if type(om) ~= "table" or om.flightsKnownV ~= 2 or type(om.flightsKnown) ~= "table" then return end
+	local names, new = byName(), {}
+	for name, on in pairs(om.flightsKnown) do
+		local id = on == true and names[name]
+		local c = id and ns.ContinentOf(id)
+		if c and not ns.char.scanned[c] then ns.char.learned[id] = true new[c] = true end
+	end
+	for c in pairs(new) do ns.char.scanned[c] = true end
+	if next(new) then ns.ReadCharacter() end
+end
+
 ns.On("UI_INFO_MESSAGE", function(_, message)
 	if not ERR_NEWTAXIPATH or ns.Read(function() return message == ERR_NEWTAXIPATH end) ~= true then return end
 	local x, y = ns.MyPlace()

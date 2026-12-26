@@ -158,6 +158,7 @@ end)
 
 ns.On("PLAYER_LOGIN", function()
 	ns.ReadCharacter()
+	ns.ReadOpenMap()
 	ns.Trip.Restore()
 	if EventUtil and EventUtil.ContinueOnAddOnLoaded and not WorldMapFrame then
 		EventUtil.ContinueOnAddOnLoaded("Blizzard_WorldMap", ns.Panel.Attach)

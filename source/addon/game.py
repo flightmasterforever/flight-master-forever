@@ -157,6 +157,10 @@ do('PLACE = nil ns.Panel.Draw()'); check("says so when the game hides the positi
 at(12); do('Event("UI_INFO_MESSAGE", 1, ERR_NEWTAXIPATH) Wait(1)'); check("a newly learned flight counts at once", ev("ns.char.learned[12]") is True); at(5)
 do('INN = "Some Far Inn" Event("HEARTHSTONE_BOUND")'); check("asks about an inn it can't place", "Some Far Inn (click to say where that is)" in panel())
 do('ns.SetInn(2)'); check("and remembers the answer", "Hearthstone: Stormwind" in panel())
+do("""ns.char.learned, ns.char.scanned = {}, { [1] = true }
+  OpenMapCharDB = { worldmap = { flightsKnownV = 2, flightsKnown = { ["Lakeshire, Redridge"] = true, ["Booty Bay, Stranglethorn"] = true, ["Gadgetzan, Tanaris"] = true } } } ns.ReadOpenMap()""")
+check("takes over the flights OpenMap saw, only where it saw none itself", ev("ns.char.learned[5] and ns.char.learned[19] and ns.char.scanned[0] and not ns.char.learned[39] and not ns.char.learned[18]") is True)
+do("OpenMapCharDB = { worldmap = 'something else' } ns.ReadOpenMap()")
 do('INN = "Stormwind City" SlashCmdList.FLIGHTMASTERFOREVER("forget") Wait(1)')
 
 # ---- a trip, start to finish ----
