@@ -1,0 +1,200 @@
+--------------------------------------------------------------------------------
+-- The route on the world map: on OpenMap's stitched map through its own API for other addons (docs/api.md), or on
+-- the game's map without it, where only the part on the map you're looking at shows.
+--------------------------------------------------------------------------------
+
+local _, ns = ...
+local R = ns.Router
+local M = {}
+ns.MapLayer = M
+
+local WIDTH, EDGE = 3.2, 5.6                    -- the line and its dark edge, in screen pixels
+local DASH = 9                                  -- a boat's dashes, in map units
+local under, over                               -- the lines, under the map's icons, and the numbers, over them
+local lines, badges = {}, {}
+local pieces, marks = {}, {}                    -- what's drawn: { { continent, north, west } ... } and the numbered places
+local at = {}                                   -- the map and scale the drawing is placed for
+
+local function OpenMap()
+	local OM = OpenMapAPI
+	if OM and OM.major == 1 and OM.version >= 2 and OM.IsStitched() then return OM end
+end
+
+-- a point of the game's world on the map's canvas, 0..1 (past that on OpenMap's map, which shows the zones around)
+local function Project(OM, map, p)
+	if OM then return OM.CanvasFromWorldPos(p[1], p[2], p[3]) end
+	local _, pos = ns.Read(C_Map.GetMapPosFromWorldPos, p[1], CreateVector2D(p[2], p[3]), map)
+	if not pos then return end
+	local x, y = pos:GetXY()
+	if x >= 0 and x <= 1 and y >= 0 and y <= 1 then return x, y end
+end
+
+-- flights bend: cut each corner once, keeping the ends
+local function Smooth(pts)
+	if #pts < 3 then return pts end
+	local out = { pts[1] }
+	for i = 1, #pts - 1 do
+		local a, b = pts[i], pts[i + 1]
+		if i > 1 then out[#out + 1] = { a[1] * 0.75 + b[1] * 0.25, a[2] * 0.75 + b[2] * 0.25 } end
+		if i < #pts - 1 then out[#out + 1] = { a[1] * 0.25 + b[1] * 0.75, a[2] * 0.25 + b[2] * 0.75 } end
+	end
+	out[#out + 1] = pts[#pts]
+	return out
+end
+
+local function Line(i)
+	local l = lines[i]
+	if not l then
+		l = { edge = under:CreateLine(nil, "ARTWORK", nil, 0), core = under:CreateLine(nil, "ARTWORK", nil, 1) }
+		l.edge:SetColorTexture(0.12, 0.08, 0.03, 0.85)
+		l.core:SetColorTexture(1, 0.76, 0.16, 1)
+		lines[i] = l
+	end
+	return l
+end
+
+local function Place(force)
+	local map = WorldMapFrame
+	if not (under and map:IsShown()) or #pieces == 0 then return end
+	local OM, id, scale = OpenMap(), map:GetMapID(), map.ScrollContainer:GetCanvasScale()
+	if not id or not scale or scale <= 0 then return end
+	local moved = force or at.map ~= id or at.OM ~= OM
+	if not moved and at.scale == scale then return end
+	at.OM, at.map, at.scale = OM, id, scale
+	local canvas = map:GetCanvas()
+	local w, h = canvas:GetWidth(), canvas:GetHeight()
+	if moved then
+		local top = OM and OM.ArtTopLevel() or canvas:GetFrameLevel() + 100
+		under:SetFrameLevel(math.min(9990, top + 1))
+		over:SetFrameLevel(math.min(9995, top + 60))
+	end
+	local n = 0
+	for _, piece in ipairs(pieces) do
+		local px, py
+		for _, p in ipairs(piece) do
+			local x, y = Project(OM, id, p)
+			if x and px then
+				n = n + 1
+				local l = Line(n)
+				for _, k in ipairs({ "edge", "core" }) do
+					l[k]:SetThickness((k == "edge" and EDGE or WIDTH) / scale)
+					if moved then
+						l[k]:SetStartPoint("TOPLEFT", canvas, px * w, -py * h)
+						l[k]:SetEndPoint("TOPLEFT", canvas, x * w, -y * h)
+					end
+					l[k]:Show()
+				end
+			end
+			px, py = x, y
+		end
+	end
+	for i = n + 1, #lines do lines[i].edge:Hide() lines[i].core:Hide() end
+	for i, m in ipairs(marks) do
+		local b = badges[i] or ns.Badge(over, 20)
+		badges[i] = b
+		local x, y = Project(OM, id, m)
+		if x then
+			b:Look(m.text, m.kind)
+			b:SetScale(1 / scale)
+			b:ClearAllPoints()
+			-- (its own scale applies to its offsets too)
+			b:SetPoint("CENTER", canvas, "TOPLEFT", x * w * scale, -y * h * scale)
+		end
+		b:SetShown(x ~= nil)
+	end
+	for i = #marks + 1, #badges do badges[i]:Hide() end
+end
+
+-- draw a route, from its leg `first` on (nil: nothing)
+function M.Show(route, first)
+	pieces, marks = {}, {}
+	for i = first or 1, route and #route.legs or 0 do
+		local l = route.legs[i]
+		if R.N[l.a] and R.N[l.b] then
+			local pts, piece = R.LegPoints(l), {}
+			if l.kind == "fly" then pts = Smooth(pts) end
+			local function point(x, y)
+				local c, north, west = R.World(x, y)
+				if c then piece[#piece + 1] = { c, north, west } end
+			end
+			if l.kind == "ride" then
+				-- dashes, walked off along the way (between the two continents the way is one straight stretch)
+				local on, left = true, DASH
+				point(pts[1][1], pts[1][2])
+				for k = 2, #pts do
+					local ax, ay, bx, by = pts[k - 1][1], pts[k - 1][2], pts[k][1], pts[k][2]
+					local d = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+					local gone = 0
+					while d - gone > left do
+						gone = gone + left
+						local t = gone / d
+						point(ax + (bx - ax) * t, ay + (by - ay) * t)
+						if on then pieces[#pieces + 1] = piece piece = {} else piece = { piece[#piece] } end
+						on, left = not on, DASH
+					end
+					left = left - (d - gone)
+					if on then point(bx, by) end
+				end
+				if not on then piece = {} end
+			else
+				for _, p in ipairs(pts) do point(p[1], p[2]) end
+			end
+			if #piece > 1 then pieces[#pieces + 1] = piece end
+			local o = R.N[l.b]
+			local c, north, west = R.World(o.x, o.y)
+			if c then marks[#marks + 1] = { c, north, west, text = i, kind = i == #route.legs and "last" or nil } end
+			if i == (first or 1) then
+				o = R.N[l.a]
+				c, north, west = R.World(o.x, o.y)
+				if c then marks[#marks + 1] = { c, north, west, text = "", kind = "start" } end
+			end
+		end
+	end
+	if #pieces == 0 and under then
+		for _, l in ipairs(lines) do l.edge:Hide() l.core:Hide() end
+		for _, b in ipairs(badges) do b:Hide() end
+	end
+	Place(true)
+end
+
+-- glide OpenMap's view to the whole route
+function M.Fit()
+	local OM = OpenMap()
+	if not OM or #marks == 0 then return end
+	local u0, u1, v0, v1 = 1, 0, 1, 0
+	local id = WorldMapFrame:GetMapID()
+	local function take(p)
+		local x, y = OM.CanvasFromWorldPos(p[1], p[2], p[3])
+		local u, v
+		if x then u, v = OM.WorldFromMap(id, x, y) end
+		if u then u0, u1, v0, v1 = math.min(u0, u), math.max(u1, u), math.min(v0, v), math.max(v1, v) end
+	end
+	for _, piece in ipairs(pieces) do for _, p in ipairs(piece) do take(p) end end
+	for _, p in ipairs(marks) do take(p) end
+	if u1 < u0 then return end
+	local zoom = 0.8 / math.max(u1 - u0, v1 - v0, 0.05)
+	OM.ShowWorld((u0 + u1) / 2, (v0 + v1) / 2, math.max(1, math.min(8, zoom)))
+end
+
+function M.Attach()
+	local map = WorldMapFrame
+	local canvas = map:GetCanvas()
+	under, over = CreateFrame("Frame", nil, canvas), CreateFrame("Frame", nil, canvas)
+	under:SetAllPoints(canvas)
+	over:SetAllPoints(canvas)
+	if hooksecurefunc and map.OnMapChanged then hooksecurefunc(map, "OnMapChanged", function() Place(true) end) end
+	map:HookScript("OnShow", function() Place(true) end)
+	local OM = OpenMapAPI
+	if OM and OM.major == 1 and OM.RegisterCallback then
+		OM.RegisterCallback(M, "OpenMap_ViewChanged", function() Place() end)
+		OM.RegisterCallback(M, "OpenMap_StitchedChanged", function() Place(true) end)
+	end
+	-- the lines keep their width on screen while the map zooms
+	local wait = 0
+	under:SetScript("OnUpdate", function(_, elapsed)
+		wait = wait - elapsed
+		if wait > 0 then return end
+		wait = 0.05
+		Place()
+	end)
+end

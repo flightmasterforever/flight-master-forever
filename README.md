@@ -10,6 +10,7 @@ Unofficial, non-commercial fan project. Not affiliated with or endorsed by Blizz
 ```
 docs/      the finished website. GitHub Pages serves this folder
 source/    everything needed to change and rebuild it
+addon/     the planner as an in-game addon (first test version)
 ```
 
 ### docs/
@@ -96,6 +97,37 @@ When Blizzard patches Forever, the flight data may change. The data in `src/gdat
 own tables (TaxiNodes, TaxiPath, TaxiPathNode, UiMap, UiMapAssignment and the map art tables) for the build named
 in the About notes, read through wago.tools. `data-tools/` holds the script and files used for that, as a
 reference.
+
+## The addon
+
+`addon/FlightMasterForever/` is the planner as a World of Warcraft: Forever addon, for players without a second screen: a
+panel beside the world map with the same routes as the website, the route drawn on the map, and a small list of the
+steps while you travel. It draws on [OpenMap](https://github.com/openmap-world/openmap)'s stitched map through that
+addon's API when it's installed, and on the game's own map otherwise. To install it, copy the `FlightMasterForever`
+folder into the game's `Interface/AddOns` folder.
+
+It keeps to Blizzard's
+[UI Add-On Development Policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534): free, plain
+readable code, no ads or donation requests, and no Blizzard art in the folder. It only shows things: the player books
+every flight and casts every spell.
+
+| File | What it is |
+|---|---|
+| `Data.lua` | places, flights, fares, boats and roads. Written by `source/addon/data.py` from the website's own data: don't edit it, run that again after the website's data changes |
+| `Router.lua` | the website's planner (`app.js`) in Lua. A change to one belongs in the other too |
+| `Character.lua` | what the game knows about the character: faction, spells, items, inn, learned flights |
+| `MapLayer.lua`, `Panel.lua`, `Trip.lua`, `Core.lua` | the route on the map, the panel, the trip list, and what they share |
+
+```
+pip install lupa pillow playwright
+python source/build.py --test       # the page the data comes from
+python source/addon/data.py         # writes Data.lua
+python source/addon/test.py         # every trip, both factions, against the website's planner
+python source/addon/game.py         # the addon in a stand-in for the game: a planning session and a trip
+```
+
+The stand-in can't show what the real client does with its own templates and protected values, so try changes in the
+game too.
 
 ## Credits
 
