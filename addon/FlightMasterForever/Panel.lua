@@ -271,11 +271,18 @@ function Panel.Choose(which, o)
 	if which == "from" then here, from = false, o.id else to = o.id end
 	Refresh(true)
 end
+-- the switch for the flight masters on the map: what it does depends on whose icons they are
+function Panel.Label()
+	if not (body and body.places) then return end
+	local off = ns.db.places == false
+	body.places.text:SetText(ns.MapLayer.OpenMap() and "Click OpenMap's flight masters: " .. (off and "off" or "on")
+		or "Flight master icons: " .. (off and "hidden" or "shown"))
+end
 -- the places on the map: the ones a box being filled in takes, or the ones to click
 function Panel.Places()
 	local box
 	for _, b in pairs(boxes) do if b:HasFocus() then box = b end end
-	ns.Places.Update(WorldMapFrame:IsShown(), box, not f:IsShown())
+	ns.Places.Update(WorldMapFrame:IsShown(), box)
 end
 
 --------------------------------------------------------------------------------
@@ -535,7 +542,7 @@ function Panel.Draw()
 	y = y - 34
 	body.note:SetPoint("TOPLEFT", 1, y - 4)
 	y = y - 8 - body.note:GetStringHeight()
-	body.places.text:SetText("Places on the map: " .. (ns.db.places == false and "hidden" or "shown"))
+	Panel.Label()
 	body.places:SetPoint("TOPLEFT", 1, y - 6)
 	y = y - 24
 	body:SetHeight(-y)

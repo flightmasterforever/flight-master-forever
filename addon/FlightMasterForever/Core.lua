@@ -204,7 +204,7 @@ function ns.Debug()
 		local zoom = OM and select(3, OM.GetView())
 		add("Map", ("%s, map %s, zoom %s%s"):format(OM and "OpenMap's" or "the game's", tostring(map:GetMapID()),
 			zoom and ("%.1f"):format(zoom) or "none", InCombatLockdown() and ", in combat" or ""))
-		if OM then add("OpenMap's levels", "art " .. tostring(OM.ArtTopLevel()) .. ", icons " .. tostring(ns.MapLayer.IconLevel())) end
+		if OM then add("OpenMap's art level", tostring(OM.ArtTopLevel())) end
 	else add("Map", "closed") end
 	add("Planner", ns.db.open and "open" or "closed")
 	ns.Places.Report(add)

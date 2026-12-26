@@ -106,13 +106,17 @@ function M:GetFrameLevel() return self.level end
 function M:SetFrameStrata(s) self.strata = s end
 function M:SetScale(s) assert(s > 0) self.scale = s end
 function M:SetClipsChildren() end
+function M:EnableMouse(v) self.mouse = v end
+function M:SetOwner(o) self.owner, self.tip = o, {} end
+function M:IsOwned(o) return self.owner == o end
+function M:AddLine(t) self.tip = self.tip or {} self.tip[#self.tip + 1] = t end
+function M:GetCenter() local l, b, w, h = self:Rect() if not l then return end local s = self:GetEffectiveScale() return (l + w / 2) / s, (b + h / 2) / s end
 function M:SetMultiLine() end
 function M:GetFrameStrata() return self.strata or (self.parent and self.parent:GetFrameStrata()) or "MEDIUM" end
 function M:GetParent() return self.parent end
 function M:GetObjectType() return self.kind end
 function M:GetName() return self.name and type(self.name) == "string" and self.name or nil end
-function M:GetScript(s) return self.scripts[s] end
-function M:UnregisterAllEvents() self.events = {} end
+function M:UnregisterEvent(e) self.events[e] = nil end
 -- (CURSOR in screen pixels, as Rect)
 function M:IsMouseOver(t, b, l, r)
 	local x, y, w, h = self:Rect()
@@ -124,8 +128,8 @@ IsShiftKeyDown = function() return KEY == "SHIFT" end
 IsAltKeyDown = function() return KEY == "ALT" end
 GetMouseFoci = function() return { FOCI } end
 function M:SetAlpha(a) self.alpha = a end
-for _, k in ipairs({ "EnableMouse", "EnableMouseWheel", "RegisterForDrag", "SetClampedToScreen", "SetMovable", "StartMoving", "StopMovingOrSizing", "SetAutoFocus", "SetMaxLetters",
-	"SetCursorPosition", "HighlightText", "SetOwner", "AddLine", "SetJustifyV" }) do M[k] = function() end end
+for _, k in ipairs({ "EnableMouseWheel", "RegisterForDrag", "SetClampedToScreen", "SetMovable", "StartMoving", "StopMovingOrSizing", "SetAutoFocus", "SetMaxLetters",
+	"SetCursorPosition", "HighlightText", "SetJustifyV" }) do M[k] = function() end end
 function M:SetEnabled(v) self.off = not v end
 function M:SetScrollChild(c) self.child = c c.parent = self c:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0) end
 function M:GetVerticalScroll() return self.vs or 0 end
@@ -196,6 +200,8 @@ TaxiNodeName = function(i) return TAXI[i][1] end
 TaxiNodeGetType = function(i) return TAXI[i][2] end
 ERR_NEWTAXIPATH = "New flight path discovered!"
 C_Map = {}
+CreateVector2D = function(x, y) return { x, y } end
+C_Map.GetMapPosFromWorldPos = function(c, v) local x, y = S.FromYards(c, v[1], v[2]) return 947, { GetXY = function() return x, y end } end
 
 function Event(e, ...) for _, f in ipairs(FRAMES) do if f.events[e] then f:Fire("OnEvent", e, ...) end end end
 function Wait(s)

@@ -9,7 +9,7 @@ local M = {}
 ns.MapLayer = M
 
 local WIDTH, EDGE = 3.2, 5.6                    -- the line and its dark edge, in screen pixels
-local PINS = 200                                -- how far over the map's art the places go: over its own icons
+local PINS = 200                                -- how far over the map's art the numbers go: over its own icons
 local DASH = 9                                  -- a boat's dashes, in map units
 local under, over                               -- the lines, under the map's icons, and the numbers, over them
 local lines, badges = {}, {}
@@ -19,18 +19,6 @@ local at = {}                                   -- the map and scale the drawing
 local function OpenMap()
 	local OM = OpenMapAPI
 	if OM and OM.major == 1 and OM.version >= 2 and OM.IsStitched() then return OM end
-end
-
--- how high the places go: over the map's art, and over OpenMap's icons wherever the game put their level
-local function PinLevel(OM, canvas)
-	local level = (OM and OM.ArtTopLevel() or canvas:GetFrameLevel() + 100) + PINS
-	local icons = OM and M.IconLevel()
-	return math.min(9900, icons and math.max(level, icons + 40) or level)
-end
-function M.IconLevel()
-	local levels = ns.Read(WorldMapFrame.GetPinFrameLevelsManager, WorldMapFrame)
-	local n = type(levels) == "table" and ns.Read(levels.GetValidFrameLevel, levels, "PIN_FRAME_LEVEL_OPENMAP_ICONS")
-	return type(n) == "number" and n or nil
 end
 
 -- a point of the game's world on the map's canvas, 0..1 (past that on OpenMap's map, which shows the zones around)
@@ -79,10 +67,10 @@ local function Place(force)
 	if moved then
 		local top = OM and OM.ArtTopLevel() or canvas:GetFrameLevel() + 100
 		under:SetFrameLevel(math.min(9990, top + 1))
-		over:SetFrameLevel(PinLevel(OM, canvas) + 10)
+		over:SetFrameLevel(math.min(9995, top + PINS + 10))
 	end
-	ns.Places.Place(canvas, scale, moved and PinLevel(OM, canvas),
-		function(p) return Project(OM, id, p) end, OM and select(3, OM.GetView()))
+	ns.Places.Place(canvas, scale, moved and math.min(9900, canvas:GetFrameLevel() + 100 + PINS),
+		function(p) return Project(OM, id, p) end, OM ~= nil)
 	local n = 0
 	for _, piece in ipairs(pieces) do
 		local px, py
@@ -205,7 +193,7 @@ function M.Attach()
 	local OM = OpenMapAPI
 	if OM and OM.major == 1 and OM.RegisterCallback then
 		OM.RegisterCallback(M, "OpenMap_ViewChanged", function() Place() end)
-		OM.RegisterCallback(M, "OpenMap_StitchedChanged", function() Place(true) end)
+		OM.RegisterCallback(M, "OpenMap_StitchedChanged", function() Place(true) ns.Panel.Label() end)
 	end
 	-- the lines keep their width on screen while the map zooms
 	local wait = 0
