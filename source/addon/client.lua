@@ -105,6 +105,24 @@ function M:SetFrameLevel(l) self.level = l end
 function M:GetFrameLevel() return self.level end
 function M:SetFrameStrata(s) self.strata = s end
 function M:SetScale(s) assert(s > 0) self.scale = s end
+function M:SetClipsChildren() end
+function M:SetMultiLine() end
+function M:GetFrameStrata() return self.strata or (self.parent and self.parent:GetFrameStrata()) or "MEDIUM" end
+function M:GetParent() return self.parent end
+function M:GetObjectType() return self.kind end
+function M:GetName() return self.name and type(self.name) == "string" and self.name or nil end
+function M:GetScript(s) return self.scripts[s] end
+function M:UnregisterAllEvents() self.events = {} end
+-- (CURSOR in screen pixels, as Rect)
+function M:IsMouseOver(t, b, l, r)
+	local x, y, w, h = self:Rect()
+	local s = self:GetEffectiveScale()
+	return x and CURSOR[1] >= x + (l or 0) * s and CURSOR[1] <= x + w + (r or 0) * s and CURSOR[2] >= y + (b or 0) * s and CURSOR[2] <= y + h + (t or 0) * s
+end
+IsControlKeyDown = function() return KEY == "CTRL" end
+IsShiftKeyDown = function() return KEY == "SHIFT" end
+IsAltKeyDown = function() return KEY == "ALT" end
+GetMouseFoci = function() return { FOCI } end
 function M:SetAlpha(a) self.alpha = a end
 for _, k in ipairs({ "EnableMouse", "EnableMouseWheel", "RegisterForDrag", "SetClampedToScreen", "SetMovable", "StartMoving", "StopMovingOrSizing", "SetAutoFocus", "SetMaxLetters",
 	"SetCursorPosition", "HighlightText", "SetOwner", "AddLine", "SetJustifyV" }) do M[k] = function() end end
@@ -205,6 +223,15 @@ function Texts(o)
 		end
 	end
 	return table.concat(out, "\n")
+end
+-- a click at a frame's middle that the game gives to another frame (got)
+function ClickAt(f, got)
+	local l, b, w, h = f:Rect()
+	CURSOR[1], CURSOR[2], FOCI = l + w / 2, b + h / 2, got
+	Event("GLOBAL_MOUSE_DOWN", "LeftButton")
+	Event("GLOBAL_MOUSE_UP", "LeftButton")
+	if got == f then got:Fire("OnClick", "LeftButton") end
+	Wait(0.05)
 end
 function Click(text)
 	for i = #FRAMES, 1, -1 do

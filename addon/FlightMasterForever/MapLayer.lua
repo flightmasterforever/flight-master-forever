@@ -21,6 +21,18 @@ local function OpenMap()
 	if OM and OM.major == 1 and OM.version >= 2 and OM.IsStitched() then return OM end
 end
 
+-- how high the places go: over the map's art, and over OpenMap's icons wherever the game put their level
+local function PinLevel(OM, canvas)
+	local level = (OM and OM.ArtTopLevel() or canvas:GetFrameLevel() + 100) + PINS
+	local icons = OM and M.IconLevel()
+	return math.min(9900, icons and math.max(level, icons + 40) or level)
+end
+function M.IconLevel()
+	local levels = ns.Read(WorldMapFrame.GetPinFrameLevelsManager, WorldMapFrame)
+	local n = type(levels) == "table" and ns.Read(levels.GetValidFrameLevel, levels, "PIN_FRAME_LEVEL_OPENMAP_ICONS")
+	return type(n) == "number" and n or nil
+end
+
 -- a point of the game's world on the map's canvas, 0..1 (past that on OpenMap's map, which shows the zones around)
 local function Project(OM, map, p)
 	if OM then return OM.CanvasFromWorldPos(p[1], p[2], p[3]) end
@@ -67,9 +79,9 @@ local function Place(force)
 	if moved then
 		local top = OM and OM.ArtTopLevel() or canvas:GetFrameLevel() + 100
 		under:SetFrameLevel(math.min(9990, top + 1))
-		over:SetFrameLevel(math.min(9995, top + PINS + 10))
+		over:SetFrameLevel(PinLevel(OM, canvas) + 10)
 	end
-	ns.Places.Place(canvas, scale, moved and math.min(9900, (OM and OM.ArtTopLevel() or canvas:GetFrameLevel() + 100) + PINS),
+	ns.Places.Place(canvas, scale, moved and PinLevel(OM, canvas),
 		function(p) return Project(OM, id, p) end, OM and select(3, OM.GetView()))
 	local n = 0
 	for _, piece in ipairs(pieces) do
@@ -108,7 +120,7 @@ local function Place(force)
 	for i = #marks + 1, #badges do badges[i]:Hide() end
 end
 
-M.Place = Place
+M.Place, M.OpenMap = Place, OpenMap
 
 -- draw a route, from its leg `first` on (nil: nothing)
 function M.Show(route, first)

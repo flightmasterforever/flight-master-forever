@@ -189,8 +189,16 @@ do('Click("Places on the map") Wait(1)'); check("the places can be hidden", not 
 check("small towns aren't offered, cities are", not any(o.name == "Goldshire" for o in ev("function(q) return ns.Panel.Find(q, ns.Panel.Major) end")("goldshire").values())
       and all(any(o.name == n for o in ev("function(q) return ns.Panel.Find(q, ns.Panel.Major) end")(n).values()) for n in ("Darnassus", "Stormwind", "Ironforge", "The Deadmines")))
 do("ns.Panel.Set(false) Wait(1)"); check("planner closed, zoomed out: no icons", not pinned())
-do("ZOOM, CANVAS_SCALE = 3, .51 ns.MapLayer.Place() Wait(1)"); check("closer in: the flight masters", "Booty Bay" in pinned() and "Goldshire" not in pinned())
+do("ZOOM, CANVAS_SCALE = 3, .5001 ns.MapLayer.Place() Wait(1)"); check("closer in: the flight masters", "Booty Bay" in pinned() and "Goldshire" not in pinned())
 do("CANVAS_SCALE = .5 ns.MapLayer.Place()"); click("Booty Bay"); check("a click opens the card, not OpenMap's marker", "Go here" in card())
+do("FlightMasterForeverPlace:Hide() THIEF = CreateFrame('Button', nil, WorldMapFrame.ScrollContainer)")
+take = lambda got="THIEF": (ev("ClickAt")(ev(pin)("Booty Bay"), ev(got)), card())[1]
+check("a click that another icon on the map gets still opens the card", "Go here" in take())
+do("FlightMasterForeverPlace:Hide() KEY = 'CTRL'"); check("a Ctrl-click is left to OpenMap", take() == "")
+do("KEY = nil"); check("a click on a window over the map is left alone", take("UIParent") == "")
+do("SlashCmdList.FLIGHTMASTERFOREVER('debug')"); t = ev("Texts(FlightMasterForeverReport)"); print("   ", t.replace("\n", " | "))
+check("/fmf debug reports the click", "Last click on an icon: Booty Bay, not taken" in t); do("FlightMasterForeverReport:Hide()")
+check("our own icon's click counts once", "Go here" in take("(%s)('Booty Bay')" % pin))
 do('Click("Go here") Wait(1)'); check("Go here opens the planner with it", "Booty Bay | TO" in panel().replace("\n", " | ")); do("ZOOM = 1")
 
 # ---- not learned ----

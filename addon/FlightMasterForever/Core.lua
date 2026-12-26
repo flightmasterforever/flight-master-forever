@@ -184,6 +184,60 @@ ns.On("PLAYER_LOGIN", function()
 	end
 end)
 
+-- a report to send with a problem: versions, the map's state and the last click. Nothing about the character or account
+local report
+function ns.Debug()
+	local out = {}
+	local function add(what, text) out[#out + 1] = what .. ": " .. tostring(text) end
+	local function version(name) return ns.Read(C_AddOns and C_AddOns.GetAddOnMetadata, name, "Version") end
+	local loaded = C_AddOns and C_AddOns.IsAddOnLoaded
+	add("Flight Master: Forever", version("FlightMasterForever"))
+	add("Game", table.concat({ tostring((ns.Read(GetBuildInfo))), tostring((select(2, ns.Read(GetBuildInfo)))) }, " "))
+	local others = {}
+	for _, name in ipairs({ "OpenMap", "TomTom", "Questie", "Leatrix_Maps", "HandyNotes", "ShortestPathForever", "Mapster" }) do
+		if ns.Read(loaded, name) then others[#others + 1] = name .. " " .. tostring(version(name)) end
+	end
+	add("Map addons", #others > 0 and table.concat(others, ", ") or "none")
+	local map = WorldMapFrame
+	if map and map:IsShown() then
+		local OM = ns.MapLayer.OpenMap()
+		local zoom = OM and select(3, OM.GetView())
+		add("Map", ("%s, map %s, zoom %s%s"):format(OM and "OpenMap's" or "the game's", tostring(map:GetMapID()),
+			zoom and ("%.1f"):format(zoom) or "none", InCombatLockdown() and ", in combat" or ""))
+		if OM then add("OpenMap's levels", "art " .. tostring(OM.ArtTopLevel()) .. ", icons " .. tostring(ns.MapLayer.IconLevel())) end
+	else add("Map", "closed") end
+	add("Planner", ns.db.open and "open" or "closed")
+	ns.Places.Report(add)
+	if not report then
+		report = CreateFrame("Frame", "FlightMasterForeverReport", UIParent, "BackdropTemplate")
+		report:SetFrameStrata("DIALOG")
+		report:SetFrameLevel(500)
+		report:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+		report:SetSize(560, 250)
+		report:EnableMouse(true)
+		ns.Backdrop(report, 0.1, 0.09, 0.07, 0.98)
+		local head = ns.Text(report, "GameFontNormal")
+		head:SetPoint("TOPLEFT", 12, -11)
+		head:SetText("Press Ctrl+C to copy this, or send a screenshot of it")
+		local x = CreateFrame("Button", nil, report, "UIPanelCloseButton")
+		x:SetSize(22, 22)
+		x:SetPoint("TOPRIGHT", -2, -2)
+		x:SetScript("OnClick", function() report:Hide() end)
+		local b = CreateFrame("EditBox", nil, report)
+		b:SetMultiLine(true)
+		b:SetAutoFocus(false)
+		b:SetFontObject("GameFontHighlightSmall")
+		b:SetPoint("TOPLEFT", 12, -36)
+		b:SetSize(536, 200)
+		b:SetScript("OnEscapePressed", function() report:Hide() end)
+		report.box = b
+	end
+	report.box:SetText(table.concat(out, "\n"))
+	report:Show()
+	report.box:SetFocus()
+	report.box:HighlightText()
+end
+
 SLASH_FLIGHTMASTERFOREVER1, SLASH_FLIGHTMASTERFOREVER2 = "/fmf", "/flightmaster"
 SlashCmdList.FLIGHTMASTERFOREVER = function(msg)
 	msg = strtrim(msg or ""):lower()
@@ -197,8 +251,9 @@ SlashCmdList.FLIGHTMASTERFOREVER = function(msg)
 		ns.ReadCharacter()
 		ns.Changed()
 		ns.Print("Learned flights forgotten. Open a flight master's map to read them again.")
+	elseif msg == "debug" then ns.Debug()
 	elseif msg == "help" then
-		ns.Print("/fmf opens the planner. /fmf stop ends the trip, /fmf reset moves the trip list back, /fmf forget clears the flights this character has learned.")
+		ns.Print("/fmf opens the planner. /fmf stop ends the trip, /fmf reset moves the trip list back, /fmf forget clears the flights this character has learned, /fmf debug shows a report to send with a problem.")
 	else ns.Panel.Open() end
 end
 function FlightMasterForever_OnAddonCompartmentClick() ns.Panel.Open() end

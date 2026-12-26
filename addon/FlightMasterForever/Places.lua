@@ -43,6 +43,15 @@ local function where(o)
 	return o.zone .. ", " .. kind:sub(1, 1):lower() .. kind:sub(2)
 end
 
+-- a place clicked: into the box being filled in, or its card. how: "icon", or "map" (see Watch)
+local last                               -- the last click on a place, for /fmf debug
+function P.Click(o, how)
+	last = last or {}
+	last.name, last.how, last.done = o.name, how, true
+	GameTooltip:Hide()
+	if wanted then wanted:Pick(o) else P.Open(o) end
+end
+
 local function Pin(o)
 	local p = pins[o.id]
 	if p then return p end
@@ -61,10 +70,7 @@ local function Pin(o)
 	p.hi:SetTexture(CIRCLE)
 	p.hi:SetVertexColor(1, 0.9, 0.5, 0.45)
 	p.hi:SetAllPoints()
-	p:SetScript("OnClick", function()
-		GameTooltip:Hide()
-		if wanted then wanted:Pick(o) else P.Open(o) end
-	end)
+	p:SetScript("OnClick", function() P.Click(o, "icon") end)
 	p:SetScript("OnEnter", function()
 		GameTooltip:SetOwner(p, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(o.name, 1, 0.82, 0)
@@ -97,7 +103,6 @@ function P.Place(canvas, scale, level, at, zoom)
 		local p = pins[id]
 		if x then
 			p = Pin(o)
-			p:SetScale(1 / scale)
 			p:ClearAllPoints()
 			p:SetPoint("CENTER", canvas, "TOPLEFT", x * w * scale, -y * h * scale)
 			p.icon:SetDesaturated(C.avoid[id] and true or false)
@@ -228,7 +233,89 @@ function P.Open(o)
 end
 function P.Close() if card then card:Hide() end end
 
+--------------------------------------------------------------------------------
+-- A click that lands on a place but goes to another icon there (another map addon's, or OpenMap's own): the place's
+-- all the same. Only the player's own plain clicks on the map: Ctrl and Shift clicks are OpenMap's and other addons'
+--------------------------------------------------------------------------------
+
+local SLOP = 5                           -- pixels the mouse may move in a click: past that it drags the map
+local pressX, pressY, pressed
+
+local function Under()
+	local list = ns.Read(GetMouseFoci)
+	local f = type(list) == "table" and list[1]
+	if f and not (f.IsForbidden and f:IsForbidden()) then return f end
+end
+local function OnMap(f)
+	local view = WorldMapFrame.ScrollContainer
+	for _ = 1, 30 do
+		if not f or (f.IsForbidden and f:IsForbidden()) then return false end
+		if f == view then return true end
+		f = f:GetParent()
+	end
+end
+local function At()
+	for id, o in pairs(shown) do
+		local p = pins[id]
+		if p and p:IsVisible() and p:IsMouseOver(4, -4, -4, 4) then return o, p end
+	end
+end
+
+-- what a frame is, in words: its name or its parents', level and strata
+local function Describe(f)
+	if not f then return "nothing" end
+	local names, p = {}, f
+	for _ = 1, 4 do
+		if not p or (p.IsForbidden and p:IsForbidden()) then break end
+		names[#names + 1] = ns.Read(p.GetName, p) or ns.Read(p.GetObjectType, p) or "?"
+		p = p:GetParent()
+	end
+	for _, q in pairs(pins) do if q == f then names = { "our icon" } end end
+	return table.concat(names, " < ") .. ", level " .. tostring(ns.Read(f.GetFrameLevel, f)) .. ", " .. tostring(ns.Read(f.GetFrameStrata, f))
+end
+
+local function Watch(_, event, button)
+	if button ~= "LeftButton" then return end
+	local x, y = GetCursorPosition()
+	if event == "GLOBAL_MOUSE_DOWN" then
+		pressX, pressY, pressed = x, y, At()
+		return
+	end
+	local o = pressed
+	pressed = nil
+	if not o or math.abs(x - pressX) > SLOP or math.abs(y - pressY) > SLOP then return end
+	local got, p = At()
+	if got ~= o then return end
+	local f = Under()
+	local keys = IsControlKeyDown() or IsShiftKeyDown() or IsAltKeyDown()
+	last = { name = o.name, how = "not taken", under = Describe(f), keys = keys and true or false, fight = InCombatLockdown() and true or false }
+	-- (in a fight OpenMap shows a view of its own, where these icons aren't)
+	if f == p or keys or last.fight or not OnMap(f) then return end
+	local click = last
+	C_Timer.After(0, function() if not click.done and shown[o.id] then P.Click(o, "map") end end)
+end
+
+-- for /fmf debug: lines about the icons and the last click on one
+function P.Report(add)
+	local n = 0
+	for id in pairs(shown) do if pins[id] and pins[id]:IsVisible() then n = n + 1 end end
+	add("Our icons", ("%d on the map, switched %s, level %s, %s"):format(n, ns.db.places == false and "off" or "on",
+		root and tostring(root:GetFrameLevel()) or "none", root and tostring(root:GetFrameStrata()) or ""))
+	local o, p = At()
+	add("Under the mouse", (o and o.name .. ": " or "") .. Describe(Under()) .. (p and " (our icon: level " .. tostring(p:GetFrameLevel()) .. ")" or ""))
+	add("Last click on an icon", last and ("%s, %s%s%s, landed on %s"):format(last.name,
+		last.how == "icon" and "taken by our icon" or last.how == "map" and "taken from another icon" or "not taken",
+		last.keys and ", with a key held" or "", last.fight and ", in combat" or "", last.under or "?") or "none seen")
+end
+
 function P.Attach(canvas)
-	root = CreateFrame("Frame", nil, canvas)
-	root:SetAllPoints(canvas)
+	-- (on the map's view, where OpenMap's own icons are, not on its canvas: the same place in the pile, and no scale to undo)
+	local view = canvas:GetParent()
+	root = CreateFrame("Frame", nil, view)
+	root:SetAllPoints(view)
+	root:SetClipsChildren(true)
+	root:SetScript("OnEvent", Watch)
+	root:SetScript("OnShow", function() root:RegisterEvent("GLOBAL_MOUSE_DOWN") root:RegisterEvent("GLOBAL_MOUSE_UP") end)
+	root:SetScript("OnHide", function() root:UnregisterAllEvents() pressed = nil end)
+	if root:IsVisible() then root:GetScript("OnShow")() end
 end
