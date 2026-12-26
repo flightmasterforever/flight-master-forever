@@ -291,6 +291,7 @@ do("""function Edges() local n, bad = 0, 0
   local function whole(v) return math.abs(v - math.floor(v + 0.5)) < 0.01 end
   for _, f in ipairs(FRAMES) do if f.box and f:IsVisible() then n = n + 1
     local function sides(s) local l, _, _, _ = s.corner.TOPLEFT:Rect() local _, t, _, th = s.corner.TOPLEFT:Rect() local r, b, rw = s.corner.BOTTOMRIGHT:Rect() return { l, t + th, r + rw, b } end
+    for _, s in pairs({ f.box.edge, f.box.fill }) do for _, t in ipairs(s.all) do if not (t.exact and t.bias == 0) then bad = bad + 1 end end end
     local e, i = sides(f.box.edge), sides(f.box.fill)
     for k = 1, 4 do if not whole(e[k]) or not whole(i[k]) or f.box.lined and math.abs(math.abs(e[k] - i[k]) - 1) > 0.01 then bad = bad + 1 end end end end
   return n, bad end

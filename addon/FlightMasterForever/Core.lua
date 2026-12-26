@@ -81,6 +81,14 @@ end
 -- that falls halfway between two pixels goes either way, and a line one pixel wide comes out as none or two. Where a
 -- frame ends up depends on the map's place, the text in it and the player's UI scale, so each is looked at again as it moves
 local placed = {}
+-- ...and the game's own rounding is turned off for them: it can still push one side over by a pixel. Without it, something
+-- one pixel wide always covers one pixel. (A new color or picture turns it on again)
+local function Exact(t)
+	if t.SetSnapToPixelGrid then
+		t:SetSnapToPixelGrid(false)
+		t:SetTexelSnappingBias(0)
+	end
+end
 local function Settle(p)
 	local f = p.f
 	if not f:IsVisible() then return end
@@ -110,6 +118,7 @@ function ns.Rule(f, inset, alpha, y, up)
 		t:SetHeight(math.max(1, math.floor(1 / px + 0.5)) * px)
 		t:SetPoint("TOPLEFT", f, up and "BOTTOMLEFT" or "TOPLEFT", inset, at)
 		t:SetPoint("TOPRIGHT", f, up and "BOTTOMRIGHT" or "TOPRIGHT", -inset, at)
+		Exact(t)
 	end)
 	function t:At(v)
 		p.y, p.l = v, nil
@@ -150,7 +159,12 @@ local function Shape(f, sub)
 			t:SetPoint(at, f, at, at:find("LEFT") and left or -right, at:find("TOP") and -top or bottom)
 		end
 	end
-	function s:Color(r, g, b, a) for _, t in ipairs(self.all) do t:SetVertexColor(r, g, b, a) end end
+	function s:Color(r, g, b, a)
+		for _, t in ipairs(self.all) do
+			t:SetVertexColor(r, g, b, a)
+			Exact(t)
+		end
+	end
 	return s
 end
 -- a box with a thin edge: its color, and the edge's (gold unless said otherwise). The edge is a box of its own under a
