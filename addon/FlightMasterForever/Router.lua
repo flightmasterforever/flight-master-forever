@@ -855,10 +855,10 @@ function R.LegPoints(l)
 end
 
 -- a point of the website's map in the game's world: continent (0, 1), yards north, yards west. Nil on Zephras Isle,
--- which has no place on the game's world map
-function R.World(x, y)
+-- which has no place on the game's world map (sea: the open water there, for a line that passes over it)
+function R.World(x, y, sea)
 	local i = D.isle
-	if x >= i[1] and x <= i[1] + i[3] and y >= i[2] and y <= i[2] + i[4] then return end
+	if not sea and x >= i[1] and x <= i[1] + i[3] and y >= i[2] and y <= i[2] + i[4] then return end
 	local c = x < 1700 and 1 or 0
 	local k = D.yards[c]
 	return c, k[1] - y * k[2], k[3] - x * k[4]

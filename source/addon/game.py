@@ -279,6 +279,11 @@ check("one ready in 11 minutes isn't", "Hearthstone to" not in cool(660)); check
 r = cool(500, "5", "2"); check("nor one that isn't quicker with the wait", "Hearthstone to" not in r)
 colors = lambda: ev("(function() local n, t = {}, {} for _, f in ipairs(FRAMES) do if f.kind == 'Line' and f:IsVisible() and f.color[1] > 0.5 then n[('%.2f'):format(f.color[1])] = true end end for c in pairs(n) do t[#t + 1] = c end table.sort(t) return table.concat(t, ' ') end)()")
 do("COOLDOWN[6948] = { NOW - 600, 3600 } ns.Panel.Plan(-104, -212) Wait(1)"); check("a portal is drawn purple, a flight gold and a run red", colors() == "0.73 0.91 1.00")
+do("COOLDOWN[6948] = nil SPELLS[3562] = true ns.ReadCharacter() ns.Panel.Plan(52, 6) Wait(1)")
+# (the lines come in order: the furthest one starts from where the last one ended)
+gap = ev("""(function() local far, px, py = 0, nil, nil for _, f in ipairs(FRAMES) do if f.kind == 'Line' and f:IsVisible() and ('%.2f'):format(f.color[1]) == '0.73' then
+  local a, b = f.a, f.b if px then far = math.max(far, math.sqrt((a[2] - px) ^ 2 + (a[3] - py) ^ 2)) end px, py = b[2], b[3] end end return far end)()""")
+check("a teleport's line has no gap where it passes Zephras Isle's spot", 0 < gap < 15); do("SPELLS[3562] = nil ns.ReadCharacter()")
 do("ns.Router.C.tele.Hearthstone = 2 ns.Router.C.cool = {}"); check("a ready hearthstone isn't spent to save a few seconds", ev("ns.Router.Solve(-104, -212)[1].legs[1].label") == "portal" and ev("ns.Router.Solve(18, 2)[1].legs[1].label") == "Hearthstone"); do("ns.ReadCharacter()")
 t = cool(560, "39", "39", "{ 5 }"); check("on a trip with stops it's ready by the time it's needed, or nearly", re.search("Hearthstone to Gadgetzan\n(ready by then|wait \\d+ min for it|wait <1 min for it)", t)); print("   ", re.findall("Hearthstone to.*\n.*", t))
 for left in (0, 240, 1380):

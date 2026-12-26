@@ -163,8 +163,7 @@ function M.Show(route, first)
 			local pts, piece = R.LegPoints(l), { color = color }
 			if kind == "fly" then pts = Smooth(pts) elseif kind == "tele" then pts = Arc(a, b) end
 			local function point(x, y)
-				local c, north, west = R.World(x, y)
-				if c then piece[#piece + 1] = { c, north, west } end
+				piece[#piece + 1] = { R.World(x, y, true) }
 			end
 			if kind ~= "fly" then
 				-- dashes, walked off along the way (between the two continents the way is one straight stretch)
