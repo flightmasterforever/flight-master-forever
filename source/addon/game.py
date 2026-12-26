@@ -188,6 +188,8 @@ drawn = lambda: ev("(function() local n, l = 0, 0 for _, f in ipairs(FRAMES) do 
 badges = lambda: ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.edge and f.fill and f.kind ~= 'Line' and f:IsVisible() then local p = f.parent while p and p ~= WorldMapFrame.ScrollContainer do p = p.parent end if p then t[#t + 1] = f.text and f.text.str or '' end end end return #t end)()")
 do("ns.Panel.Plan(5, -108) Wait(1)"); legs = ev("#ns.Panel.Plan(5, -108)[1].legs"); t = panel(); print("   ", legs, "steps,", badges(), "marks,", drawn(), "lines"); shot("7-zephras")
 check("the steps up to the isle are drawn, not the skyship", "Skyship to Valanaar" in t and legs > 1 and badges() == legs and drawn() > 0)
+legs = lambda fac, a: [ev("function(i) return ns.Router.N[i].name end")(l.b) for r in ev("function(f, a) ns.Router.C.fac = f return ns.Router.Solve(a, -108) end")(fac, a).values() for l in r.legs.values()]
+a, h = legs("A", 39), legs("H", 11); check("each faction gets its own skyship", "Dalaran Skydock" in a and "Skywatcher Plateau" not in a and "Skywatcher Plateau" in h and "Dalaran Skydock" not in h)
 do("ns.Panel.Plan(-108, -4) Wait(1)"); check("nor the way off it", badges() == 0 and drawn() == 0)
 
 # ---- class teleports and engineering ----
