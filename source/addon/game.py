@@ -218,8 +218,11 @@ do('SlashCmdList.FLIGHTMASTERFOREVER("forget") Wait(1)')
 rows = lambda: [x.str for x in ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.kind == 'EditBox' and f:IsVisible() then t[#t + 1] = f end end table.sort(t, function(a, b) return a:GetTop() > b:GetTop() end) return t end)()").values()]
 do('ns.Panel.Plan(5, 39, { 2, 6 }) Wait(1)'); check("the trip's order", rows() == ["Lakeshire", "Stormwind", "Ironforge", "Gadgetzan"])
 do("ns.Panel.Swap() Wait(1)"); check("swapping turns the whole trip around", rows() == ["Gadgetzan", "Ironforge", "Stormwind", "Lakeshire"])
-do("""for _, f in ipairs(FRAMES) do if f.scripts.OnDragStart and f.parent and f.parent.kind == "EditBox" and f:IsVisible() and f.parent.str == "Lakeshire" then
-  local g = f g:Fire("OnDragStart") local _, b, _, h = g:Rect() CURSOR[2] = b + h / 2 + 72 Wait(0.1) g:Fire("OnDragStop") break end end Wait(1)""")
+do("""function Drag(name, by) for _, f in ipairs(FRAMES) do if f.scripts.OnMouseDown and f.parent and f.parent.kind == "EditBox" and f:IsVisible() and f.parent.str == name then
+  local _, b, _, h = f:Rect() CURSOR[2], HELD = b + h / 2, true f:Fire("OnMouseDown", "LeftButton") Wait(0.1) CURSOR[2] = CURSOR[2] + by Wait(0.1) MOVED = f.parent:GetTop() HELD = false f:Fire("OnMouseUp", "LeftButton") Wait(1) return end end error("no box " .. name) end
+  Drag("Lakeshire", 1)""")
+check("a click on a box types in it", ev("TO:HasFocus()")); do("TO:ClearFocus() Wait(1) local t = TO:GetTop() Drag('Lakeshire', 72) UP = MOVED - t")
+check("a dragged box follows the mouse", abs(ev("UP") - 72) < 1)
 check("dragging a box moves it", rows() == ["Gadgetzan", "Lakeshire", "Ironforge", "Stormwind"]); shot("10-order")
 do("ns.Panel.Plan(nil, 39) Wait(1) ns.Panel.Swap() Wait(1)"); check("swapping where I am makes it the nearest place", rows() == ["Gadgetzan", "Lakeshire"])
 

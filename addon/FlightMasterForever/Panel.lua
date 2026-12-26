@@ -220,15 +220,19 @@ function Panel.Move(i, j)
 	SetRows(list)
 end
 
--- six dots at the left of a box: drag them to move it up or down
-local ROWH = 36
+-- drag a box to move it up or down: anywhere on it, or by the six dots at its left while it's being typed in. (By the
+-- mouse's own presses, not the game's drag events: a text box takes a drag as selecting text)
+local ROWH, PULL = 36, 4                 -- a row's height, and how far a press moves before it's a drag
 local function RowAt()
 	local _, y = GetCursorPosition()
 	return math.max(1, math.min(#stops + 2, math.floor((body:GetTop() - y / body:GetEffectiveScale()) / ROWH) + 1))
 end
 local function Grip(b, row)
 	local g = CreateFrame("Button", nil, b)
-	g:SetSize(56, 30)
+	local function wide(typing) g:SetSize(typing and 56 or INNER - 28 - 26, 30) end
+	wide(false)
+	b:HookScript("OnEditFocusGained", function() wide(true) end)
+	b:HookScript("OnEditFocusLost", function() wide(false) end)
 	g:SetPoint("LEFT")
 	for i = 0, 5 do
 		local dot = g:CreateTexture(nil, "ARTWORK")
@@ -244,22 +248,52 @@ local function Grip(b, row)
 			if i == at then o:SetBackdropBorderColor(1, 0.82, 0, 1) else o:SetBackdropBorderColor(0.42, 0.37, 0.29, 1) end
 		end
 	end
-	g:RegisterForDrag("LeftButton")
-	g:SetScript("OnClick", function() b:SetFocus() end)
-	g:SetScript("OnDragStart", function()
-		b:ClearFocus()
-		b:SetAlpha(0.6)
-		g:SetScript("OnUpdate", function() mark(RowAt()) end)
-	end)
-	g:SetScript("OnDragStop", function()
+	local pressed, moving                -- where the press was, and whether it has become a drag
+	local function cursor()
+		local _, y = GetCursorPosition()
+		return y / body:GetEffectiveScale()
+	end
+	local function done(drop)
+		if not pressed then return end
+		local was = moving
+		pressed, moving = nil, nil
 		g:SetScript("OnUpdate", nil)
+		if not was then
+			if drop then b:SetFocus() end
+			return
+		end
 		b:SetAlpha(1)
+		b:SetFrameLevel(b.level)
 		mark(0)
-		Panel.Move(row(), RowAt())
+		if drop then Panel.Move(row(), RowAt()) end
+		Panel.Draw()
+	end
+	local function follow()
+		if not IsMouseButtonDown("LeftButton") then return done(true) end
+		local by = cursor() - pressed
+		if not moving and math.abs(by) < PULL then return end
+		if not moving then
+			moving = true
+			GameTooltip:Hide()
+			for _, o in pairs(boxes) do o:ClearFocus() end
+			if list then list:Hide() end
+			b.level = b:GetFrameLevel()
+			b:SetFrameLevel(b.level + 20)
+			b:SetAlpha(0.8)
+		end
+		b:SetPoint("TOPLEFT", 0, math.max(-(#stops + 1) * ROWH, math.min(0, -(row() - 1) * ROWH + by)))
+		mark(RowAt())
+	end
+	g:SetScript("OnMouseDown", function(_, button)
+		if button ~= "LeftButton" then return end
+		pressed, moving = cursor(), nil
+		g:SetScript("OnUpdate", follow)
 	end)
+	g:SetScript("OnMouseUp", function(_, button) if button == "LeftButton" then done(true) end end)
+	g:SetScript("OnHide", function() done(false) end)
 	g:SetScript("OnEnter", function()
 		GameTooltip:SetOwner(g, "ANCHOR_RIGHT")
-		GameTooltip:AddLine("Drag to change the order", 1, 1, 1)
+		GameTooltip:AddLine("Click to change it, drag to change the order", 1, 1, 1)
 		GameTooltip:Show()
 	end)
 	g:SetScript("OnLeave", function() GameTooltip:Hide() end)

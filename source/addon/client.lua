@@ -125,6 +125,7 @@ function M:IsMouseOver(t, b, l, r)
 end
 IsControlKeyDown = function() return KEY == "CTRL" end
 IsShiftKeyDown = function() return KEY == "SHIFT" end
+IsMouseButtonDown = function() return HELD end
 IsAltKeyDown = function() return KEY == "ALT" end
 GetMouseFoci = function() return { FOCI } end
 function M:SetAlpha(a) self.alpha = a end
