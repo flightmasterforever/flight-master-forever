@@ -77,16 +77,46 @@ function ns.Money(copper)
 	return #out > 0 and table.concat(out, " ") or "Free"
 end
 
--- the size of one of the screen's own pixels, in a frame's units: a line that isn't a whole number of them wide can fall
--- between two and vanish
-local function pixel(f)
-	local _, h = ns.Read(GetPhysicalScreenSize)
-	return 768 / (type(h) == "number" and h > 0 and h or 1080) / f:GetEffectiveScale()
+-- Boxes and thin lines are put on whole pixels of the screen. The game rounds each side of a picture by itself, so a side
+-- that falls halfway between two pixels goes either way, and a line one pixel wide comes out as none or two. Where a
+-- frame ends up depends on the map's place, the text in it and the player's UI scale, so each is looked at again as it moves
+local placed = {}
+local function Settle(p)
+	local f = p.f
+	if not f:IsVisible() then return end
+	local l, b, w, h = f:GetRect()
+	if not l then return end
+	local _, screen = ns.Read(GetPhysicalScreenSize)
+	local px = 768 / (type(screen) == "number" and screen > 0 and screen or 1080) / f:GetEffectiveScale()
+	if p.l == l and p.b == b and p.w == w and p.h == h and p.px == px then return end
+	p.l, p.b, p.w, p.h, p.px = l, b, w, h, px
+	p.Place(px, function(v) return math.floor(v / px + 0.5) * px end, l, b, l + w, b + h)
 end
--- a line about one unit thick, in whole pixels
-function ns.Hair(f)
-	local p = pixel(f)
-	return math.max(1, math.floor(1 / p + 0.5)) * p
+CreateFrame("Frame"):SetScript("OnUpdate", function() for _, p in ipairs(placed) do Settle(p) end end)
+local function Placed(f, place)
+	local p = { f = f, Place = place }
+	placed[#placed + 1] = p
+	return p
+end
+
+-- a thin gold line across a frame, y down from its top (or up from its bottom, with up)
+function ns.Rule(f, inset, alpha, y, up)
+	local t = f:CreateTexture(nil, "ARTWORK")
+	t:SetColorTexture(0.84, 0.66, 0.38, alpha)
+	local p
+	p = Placed(f, function(px, snap, _, b, _, top)
+		local from = up and b or top
+		local at = snap(from + p.y) - from
+		t:SetHeight(math.max(1, math.floor(1 / px + 0.5)) * px)
+		t:SetPoint("TOPLEFT", f, up and "BOTTOMLEFT" or "TOPLEFT", inset, at)
+		t:SetPoint("TOPRIGHT", f, up and "BOTTOMRIGHT" or "TOPRIGHT", -inset, at)
+	end)
+	function t:At(v)
+		p.y, p.l = v, nil
+		Settle(p)
+	end
+	t:At(y or 0)
+	return t
 end
 
 -- a filled box with rounded corners: a quarter of a disc in each corner, and plain color between them
@@ -113,10 +143,11 @@ local function Shape(f, sub)
 	s.left:SetPoint("BOTTOMRIGHT", c.BOTTOMLEFT, "TOPRIGHT")
 	s.right:SetPoint("TOPLEFT", c.TOPRIGHT, "BOTTOMLEFT")
 	s.right:SetPoint("BOTTOMRIGHT", c.BOTTOMRIGHT, "TOPRIGHT")
-	function s:Place(inset)
+	-- how far in from each side of the frame its edges are
+	function s:Place(left, right, top, bottom, round)
 		for at, t in pairs(self.corner) do
-			t:SetSize(ROUND - inset, ROUND - inset)
-			t:SetPoint(at, f, at, at:find("LEFT") and inset or -inset, at:find("TOP") and -inset or inset)
+			t:SetSize(round, round)
+			t:SetPoint(at, f, at, at:find("LEFT") and left or -right, at:find("TOP") and -top or bottom)
 		end
 	end
 	function s:Color(r, g, b, a) for _, t in ipairs(self.all) do t:SetVertexColor(r, g, b, a) end end
@@ -132,15 +163,25 @@ function ns.Backdrop(f, r, g, b, a, er, eg, eb, ea)
 	if not box then
 		box = { edge = Shape(f, -8), fill = Shape(f, -7) }
 		f.box = box
+		box.at = Placed(f, function(px, snap, l, b, r, t)
+			local left, right, top, bottom = snap(l) - l, r - snap(r), t - snap(t), snap(b) - b
+			local line, round = math.max(1, math.floor(1 / px + 0.5)) * px, snap(ROUND)
+			box.edge:Place(left, right, top, bottom, round)
+			if not box.lined then line = 0 end
+			box.fill:Place(left + line, right + line, top + line, bottom + line, round - line)
+		end)
 	end
 	local function mix(v, k) return DARK + (v - DARK) * k end
 	for _, t in ipairs(box.edge.all) do t:SetShown(ea > 0) end
 	if ea > 0 then
-		box.edge:Place(0)
 		box.edge:Color(mix(er or 0.84, ea), mix(eg or 0.66, ea), mix(eb or 0.38, ea), 1)
 		box.fill:Color(mix(r, a), mix(g, a), mix(b, a), 1)
 	else box.fill:Color(r, g, b, a) end
-	box.fill:Place(ea > 0 and ns.Hair(f) or 0)
+	if box.lined ~= (ea > 0) then
+		box.lined = ea > 0
+		box.at.l = nil
+	end
+	Settle(box.at)
 end
 function ns.Glass(f) ns.Backdrop(f, DARK, DARK, DARK) end
 

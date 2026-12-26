@@ -398,9 +398,7 @@ local function Card(i)
 	c.tag = ns.Pill(c, 15)
 	c.tag:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -5)
 	c.why = ns.Text(c, "GameFontHighlightSmall")
-	c.rule = c:CreateTexture(nil, "ARTWORK")
-	c.rule:SetColorTexture(0.84, 0.66, 0.38, 0.22)
-	c.rule:SetHeight(ns.Hair(c))
+	c.rule = ns.Rule(c, 10, 0.22)
 	c.steps = {}
 	function c:Edge(over)
 		if self.on then ns.Backdrop(self, 0.12, 0.1, 0.07, 1, 0.84, 0.66, 0.38, 0.9)
@@ -471,8 +469,7 @@ local function DrawCard(i, r, y)
 		9 + c.time:GetStringHeight() + 4 + c.fare:GetStringHeight()) + 10
 	c.rule:SetShown(on)
 	if on then
-		c.rule:SetPoint("TOPLEFT", 10, -h)
-		c.rule:SetPoint("TOPRIGHT", -10, -h)
+		c.rule:At(-h)
 		h = h + 11
 	end
 	for k, l in ipairs(on and r.legs or {}) do
@@ -622,11 +619,7 @@ local function PickRow(i)
 	r.hi = r:CreateTexture(nil, "HIGHLIGHT")
 	r.hi:SetAllPoints()
 	r.hi:SetColorTexture(0.84, 0.66, 0.38, 0.12)
-	r.rule = r:CreateTexture(nil, "BACKGROUND")
-	r.rule:SetColorTexture(0.84, 0.66, 0.38, 0.18)
-	r.rule:SetHeight(ns.Hair(r))
-	r.rule:SetPoint("BOTTOMLEFT")
-	r.rule:SetPoint("BOTTOMRIGHT")
+	ns.Rule(r, 0, 0.18, 1, true)
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:SetPoint("CENTER", r, "LEFT", 15, 0)
 	r.time = ns.Text(r, "GameFontNormal", "RIGHT")
@@ -934,13 +927,8 @@ local function Build()
 	title:SetPoint("TOPLEFT", 42, -9)
 	title:SetText("Flight Master: Forever")
 	ns.IconButton(f, "Close", 14, function() Panel.Set(false) end):SetPoint("TOPRIGHT", -6, -6)
-	for _, at in ipairs({ { "TOP", -34 }, { "BOTTOM", FOOT - 2 } }) do
-		local rule = f:CreateTexture(nil, "ARTWORK")
-		rule:SetColorTexture(0.84, 0.66, 0.38, 0.25)
-		rule:SetHeight(ns.Hair(f))
-		rule:SetPoint(at[1] .. "LEFT", 1, at[2])
-		rule:SetPoint(at[1] .. "RIGHT", -1, at[2])
-	end
+	ns.Rule(f, 1, 0.25, -34)
+	ns.Rule(f, 1, 0.25, FOOT - 2, true)
 
 	-- along the bottom: the hearthstone, the learned flights and the settings
 	f.hearth = ns.Link(f, 150, function() Panel.Settings(true, not ns.hearth.id) end)

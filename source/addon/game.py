@@ -286,6 +286,19 @@ do("OpenMapDB.worldmap.mapButtons = false Wait(1) Wait(1) Wait(1) Wait(1)"); che
 do("OpenMapDB = nil Click('Flight Master')"); check("and its tab opens it again", ev("FlightMasterForeverPanel:IsVisible()"))
 do('for _, c in ipairs({ "help", "reset", "stop", "" }) do SlashCmdList.FLIGHTMASTERFOREVER(c) end Wait(1)')
 
+# ---- edges on whole pixels, whatever the UI scale and the map's place ----
+do("""function Edges() local n, bad = 0, 0
+  local function whole(v) return math.abs(v - math.floor(v + 0.5)) < 0.01 end
+  for _, f in ipairs(FRAMES) do if f.box and f:IsVisible() then n = n + 1
+    local function sides(s) local l, _, _, _ = s.corner.TOPLEFT:Rect() local _, t, _, th = s.corner.TOPLEFT:Rect() local r, b, rw = s.corner.BOTTOMRIGHT:Rect() return { l, t + th, r + rw, b } end
+    local e, i = sides(f.box.edge), sides(f.box.fill)
+    for k = 1, 4 do if not whole(e[k]) or not whole(i[k]) or f.box.lined and math.abs(math.abs(e[k] - i[k]) - 1) > 0.01 then bad = bad + 1 end end end end
+  return n, bad end WorldMapFrame:Hide() WorldMapFrame:Show() ns.Panel.Set(true) ns.Panel.Plan(11, 40) Wait(1)""")
+for scale, x in ((1, 500), (1.25, 500.3), (1.25, 430.4), (.8, 611.7), (1.111, 520.5)):
+    do(f"UIParent.scale = {scale} WorldMapFrame:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', {x}, -101.3) WorldMapFrame:SetSize(700, 500) ns.Panel.Plan(11, 40) Wait(1)")
+    n, bad = ev("Edges()"); check(f"every box's edge is one whole pixel at scale {scale}, {x}", n >= 6 and bad == 0); print("   ", n, "boxes,", bad, "sides off")
+do("UIParent.scale = 1")
+
 # ---- positions and cooldowns the client keeps secret ----
 do("SECRET = {} issecretvalue = function(v) return v == SECRET end UnitPosition = function() return SECRET, SECRET, 0, SECRET end C_Container.GetItemCooldown = function() return SECRET, SECRET, 1 end ns.Panel.Plan(nil, 40) Wait(1)")
 check("secret values are treated as not known", "Choose a start instead" in panel())

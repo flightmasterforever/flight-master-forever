@@ -145,7 +145,9 @@ function M:SetColorTexture(...) self.color = { ... } end
 function M:SetTexCoord(l, r, t, b) self.coord = { l, r, t, b } end
 function M:SetShadowOffset(x) self.flat = x == 0 end
 function M:GetBottom() local _, b = self:Rect() return b / self:GetEffectiveScale() end
-GetPhysicalScreenSize = function() return SCREEN_W, SCREEN_H end
+-- (a unit at scale 1 is a pixel here)
+GetPhysicalScreenSize = function() return SCREEN_W, 768 end
+function M:GetRect() local l, b, w, h = self:Rect() if not l then return end local s = self:GetEffectiveScale() return l / s, b / s, w / s, h / s end
 function M:GetStringWidth() return (self:Size("w")) end
 function M:SetHitRectInsets(...) self.hit = { ... } end
 function M:SetDesaturated(v) self.grey = v end
