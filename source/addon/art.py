@@ -1,10 +1,10 @@
 """The addon's own pictures (addon/FlightMasterForever/Art): the website's icons in white, colored by the addon, and the
-rounded edge of its boxes. Nothing in there comes from the game's files.
+rounded corners of its boxes. Nothing in there comes from the game's files.
 
     python art.py        (needs pillow and playwright; CHROME: a Chromium to use instead of playwright's own)
 """
 import io, os, pathlib, re
-from PIL import Image
+from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 root = pathlib.Path(__file__).resolve().parent.parent.parent
 out = root / "addon" / "FlightMasterForever" / "Art"
@@ -25,26 +25,12 @@ ICONS = {
     "Chip": '<svg viewBox="0 0 24 24" fill="#fff"><rect x=".5" y=".5" width="23" height="23" rx="5.500"/></svg>',
 }
 
-def edge():
-    """A backdrop's edge, as the game lays it out: eight 32 px tiles (left, right, top, bottom, then the corners). The top and
-    bottom are drawn standing up. 8 units a tile, a line 1 unit wide, corners with a radius of 5."""
-    big, r, w = 32 * 8, 5 * 32, 32
-    def tile(inside):
-        t = Image.new("L", (big, big)); px = t.load()
-        for y in range(big):
-            for x in range(big): px[x, y] = 255 if inside(x + .5, y + .5) else 0
-        return t.resize((32, 32), Image.BOX)
-    def corner(fx, fy):
-        def inside(x, y):
-            x, y = big - x if fx else x, big - y if fy else y
-            if x >= r or y >= r: return x < w or y < w
-            d = ((x - r) ** 2 + (y - r) ** 2) ** .5
-            return r - w <= d <= r
-        return tile(inside)
-    left, right = tile(lambda x, y: x < w), tile(lambda x, y: x >= big - w)
-    strip = Image.new("L", (256, 32))
-    for i, t in enumerate((left, right, left, right, corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1))): strip.paste(t, (i * 32, 0))
-    return strip
+def disc():
+    """A small filled circle: a quarter of it is a box's rounded corner. (Small: the game doesn't smooth a picture it shrinks a lot.)"""
+    n = 16
+    big = Image.new("L", (n * 16, n * 16))
+    ImageDraw.Draw(big).ellipse((0, 0, n * 16 - 1, n * 16 - 1), fill=255)
+    return big.resize((n, n), Image.BOX)
 
 def save(name, alpha):
     im = Image.new("RGBA", alpha.size, (255, 255, 255, 0)); im.putalpha(alpha)
@@ -58,5 +44,5 @@ with sync_playwright() as p:
         pg.set_content(f'<style>body{{margin:0;color:#fff}}svg{{display:block;width:64px;height:64px}}</style>{svg}')
         save(name, Image.open(io.BytesIO(pg.screenshot(omit_background=True))).convert("RGBA").getchannel("A"))
     b.close()
-save("Edge", edge())
+save("Disc", disc())
 print(len(ICONS) + 1, "pictures,", sum(f.stat().st_size for f in out.iterdir()) // 1024, "KB")

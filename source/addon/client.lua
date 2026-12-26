@@ -35,7 +35,7 @@ local function New(kind, parent, name)
 end
 local TEMPLATES = { BackdropTemplate = 1, UIPanelButtonTemplate = 1 }
 CreateFrame = function(kind, name, parent, template)
-	assert(not template or TEMPLATES[template], "template " .. tostring(template))
+	assert(not template or template ~= "BackdropTemplate" and TEMPLATES[template], "template " .. tostring(template))
 	local f = New(kind, parent, name)
 	f.template = template
 	if template ~= "BackdropTemplate" then f.SetBackdrop = false end
@@ -138,12 +138,14 @@ function M:SetVerticalScroll(v) self.vs = v self.child:SetPoint("TOPLEFT", self,
 function M:SetBackdrop(b) self.bd = b end
 function M:SetBackdropColor(...) assert(self.bd) self.bg = { ... } end
 function M:SetBackdropBorderColor(...) self.bc = { ... } end
-function M:CreateTexture(_, layer) local t = New("Texture", self) t.layer = layer or "ARTWORK" return t end
+function M:CreateTexture(_, layer, _, sub) local t = New("Texture", self) t.layer, t.sub = layer or "ARTWORK", sub return t end
 function M:CreateLine(_, layer, _, sub) local t = New("Line", self) t.layer, t.sub = layer, sub return t end
 function M:CreateFontString(_, layer, font) local t = New("FontString", self) t.layer, t.font = layer, assert(FONT[font], font) return t end
 function M:SetColorTexture(...) self.color = { ... } end
 function M:SetTexCoord(l, r, t, b) self.coord = { l, r, t, b } end
 function M:SetShadowOffset(x) self.flat = x == 0 end
+function M:GetBottom() local _, b = self:Rect() return b / self:GetEffectiveScale() end
+GetPhysicalScreenSize = function() return SCREEN_W, SCREEN_H end
 function M:GetStringWidth() return (self:Size("w")) end
 function M:SetHitRectInsets(...) self.hit = { ... } end
 function M:SetDesaturated(v) self.grey = v end

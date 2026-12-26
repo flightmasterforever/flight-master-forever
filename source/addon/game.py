@@ -108,7 +108,7 @@ def shot(name):
                 if art[1] not in pngs:
                     png = io.BytesIO(); Image.open(addon / "Art" / f"{art[1]}.tga").save(png, "PNG")
                     pngs[art[1]] = "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
-                wrap(f'<div style="{box}background:{rgb(o.color)};-webkit-mask:url({pngs[art[1]]}) 0 0/100% 100%"></div>'); return
+                wrap(f'<div style="{box}background:{rgb(o.color)};-webkit-mask:url({pngs[art[1]]}) {"100%" if o.coord and o.coord[1] else "0"} {"100%" if o.coord and o.coord[3] else "0"}/{"200% 200%" if art[1] == "Disc" else "100% 100%"}"></div>'); return
             stock = o.tex and next((v for k, v in {"INV_Misc_Rune": "hearthstone", "PVP-Alliance": "crest-alliance", "PVP-Horde": "crest-horde"}.items() if k in o.tex), None)
             if stock: wrap(f'<img style="{box}object-fit:contain" src="file://{here.parent.parent}/docs/icons/{stock}.png">'); return
             half = o.coord and o.tex and "Portrait" in o.tex and (o.coord[1] or 0, o.coord[2] or 1)
@@ -266,7 +266,8 @@ at(19); do("Wait(2)"); check("a flight over the place isn't an arrival", "Flying
 do("ON_TAXI = false Wait(2)"); t = trip(); check("landing moves on to the boat", "Board the boat at Booty Bay" in t and "Done" in t and "9 min left" in t); shot("5-trip")
 save = ev("ns.char.trip.step"); do("ns.Trip.Restore()"); check("a reload keeps the trip", save == 2 and "Board the boat" in trip())
 at(80); do("Wait(2)"); check("the boat's arrival moves on to the flight", "choose Gadgetzan" in trip())
-do("ToggleWorldMap() Wait(1) ToggleWorldMap()")
+do("ns.db.tripAt = { 'TOPRIGHT', 'TOPLEFT', 900, -300 } ns.Trip.Place() ToggleWorldMap() Wait(1)"); check("the trip list makes way for a map over it", ev("FlightMasterForeverTrip.alpha") == 0)
+do("ns.db.tripAt = nil ns.Trip.Place() ns.Trip.Cover()"); check("not for one beside it", ev("FlightMasterForeverTrip.alpha") == 1); do("ToggleWorldMap()")
 at(39); do("Wait(2)"); check("arriving ends the trip", trip() == "" and "reached Gadgetzan" in ev("CHAT[#CHAT]"))
 
 at(5); do("FACTION = 'Alliance' ns.Trip.Start(ns.Router.Solve(5, 5, { 19 })[1] or error('no way back'), 5, { 19 }) Wait(3)")

@@ -77,14 +77,72 @@ function ns.Money(copper)
 	return #out > 0 and table.concat(out, " ") or "Free"
 end
 
--- a box with a thin rounded edge: its color, and the edge's (gold unless said otherwise)
-local EDGE = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = ns.Art .. "Edge", edgeSize = 8, insets = { left = 1, right = 1, top = 1, bottom = 1 } }
-function ns.Backdrop(f, r, g, b, a, er, eg, eb, ea)
-	f:SetBackdrop(EDGE)
-	f:SetBackdropColor(r, g, b, a or 1)
-	f:SetBackdropBorderColor(er or 0.84, eg or 0.66, eb or 0.38, ea or 0.6)
+-- the size of one of the screen's own pixels, in a frame's units: a line that isn't a whole number of them wide can fall
+-- between two and vanish
+local function pixel(f)
+	local _, h = ns.Read(GetPhysicalScreenSize)
+	return 768 / (type(h) == "number" and h > 0 and h or 1080) / f:GetEffectiveScale()
 end
-function ns.Glass(f, a) ns.Backdrop(f, 0.043, 0.043, 0.043, a or 0.96) end
+-- a line about one unit thick, in whole pixels
+function ns.Hair(f)
+	local p = pixel(f)
+	return math.max(1, math.floor(1 / p + 0.5)) * p
+end
+
+-- a filled box with rounded corners: a quarter of a disc in each corner, and plain color between them
+local ROUND = 5
+local CORNERS = { TOPLEFT = { 0, 0.5, 0, 0.5 }, TOPRIGHT = { 0.5, 1, 0, 0.5 }, BOTTOMLEFT = { 0, 0.5, 0.5, 1 }, BOTTOMRIGHT = { 0.5, 1, 0.5, 1 } }
+local function Shape(f, sub)
+	local s = { all = {}, corner = {} }
+	local function piece(file)
+		local t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
+		t:SetTexture(file)
+		s.all[#s.all + 1] = t
+		return t
+	end
+	for at, c in pairs(CORNERS) do
+		s.corner[at] = piece(ns.Art .. "Disc")
+		s.corner[at]:SetTexCoord(c[1], c[2], c[3], c[4])
+	end
+	for _, k in ipairs({ "left", "middle", "right" }) do s[k] = piece("Interface\\Buttons\\WHITE8X8") end
+	-- (every piece hangs on its neighbor, so rounding to the pixel grid leaves no gap between them)
+	local c = s.corner
+	s.middle:SetPoint("TOPLEFT", c.TOPLEFT, "TOPRIGHT")
+	s.middle:SetPoint("BOTTOMRIGHT", c.BOTTOMRIGHT, "BOTTOMLEFT")
+	s.left:SetPoint("TOPLEFT", c.TOPLEFT, "BOTTOMLEFT")
+	s.left:SetPoint("BOTTOMRIGHT", c.BOTTOMLEFT, "TOPRIGHT")
+	s.right:SetPoint("TOPLEFT", c.TOPRIGHT, "BOTTOMLEFT")
+	s.right:SetPoint("BOTTOMRIGHT", c.BOTTOMRIGHT, "TOPRIGHT")
+	function s:Place(inset)
+		for at, t in pairs(self.corner) do
+			t:SetSize(ROUND - inset, ROUND - inset)
+			t:SetPoint(at, f, at, at:find("LEFT") and inset or -inset, at:find("TOP") and -inset or inset)
+		end
+	end
+	function s:Color(r, g, b, a) for _, t in ipairs(self.all) do t:SetVertexColor(r, g, b, a) end end
+	return s
+end
+-- a box with a thin edge: its color, and the edge's (gold unless said otherwise). The edge is a box of its own under a
+-- slightly smaller one, not a thin line in a picture, so the game can't lose a side of it. Faint colors are mixed with the
+-- panel's black here, as the edge would show through. An edge of 0 is no edge
+local DARK = 0.043
+function ns.Backdrop(f, r, g, b, a, er, eg, eb, ea)
+	a, ea = a or 1, ea or 0.6
+	local box = f.box
+	if not box then
+		box = { edge = Shape(f, -8), fill = Shape(f, -7) }
+		f.box = box
+	end
+	local function mix(v, k) return DARK + (v - DARK) * k end
+	for _, t in ipairs(box.edge.all) do t:SetShown(ea > 0) end
+	if ea > 0 then
+		box.edge:Place(0)
+		box.edge:Color(mix(er or 0.84, ea), mix(eg or 0.66, ea), mix(eb or 0.38, ea), 1)
+		box.fill:Color(mix(r, a), mix(g, a), mix(b, a), 1)
+	else box.fill:Color(r, g, b, a) end
+	box.fill:Place(ea > 0 and ns.Hair(f) or 0)
+end
+function ns.Glass(f) ns.Backdrop(f, DARK, DARK, DARK) end
 
 function ns.Text(parent, font, justify)
 	font = font or "GameFontHighlight"
@@ -122,7 +180,7 @@ function ns.IconButton(parent, name, size, click, tip)
 end
 -- a button: filled gold for the main thing to do, else only an edge
 function ns.Button(parent, text, w, h, main, click)
-	local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(w, h)
 	b.text = ns.Text(b, main and "GameFontHighlight" or "GameFontNormal", "CENTER")
 	b.text:SetPoint("CENTER")
@@ -309,13 +367,13 @@ function ns.Debug()
 	add("Planner", ns.db.open and "open" or "closed")
 	ns.Places.Report(add)
 	if not report then
-		report = CreateFrame("Frame", "FlightMasterForeverReport", UIParent, "BackdropTemplate")
+		report = CreateFrame("Frame", "FlightMasterForeverReport", UIParent)
 		report:SetFrameStrata("DIALOG")
 		report:SetFrameLevel(500)
 		report:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 		report:SetSize(560, 250)
 		report:EnableMouse(true)
-		ns.Glass(report, 0.98)
+		ns.Glass(report)
 		local head = ns.Text(report, "GameFontNormal")
 		head:SetPoint("TOPLEFT", 12, -11)
 		head:SetText("Press Ctrl+C to copy this, or send a screenshot of it")

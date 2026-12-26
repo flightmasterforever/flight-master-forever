@@ -16,6 +16,7 @@ local flying                    -- when the flight in progress took off
 
 function T.Active() return trip end
 
+local Cover
 local function hint(l)
 	if l.kind == "fly" then
 		return flying and "Flying, " .. ns.Time(math.max(0, l.t - (GetTime() - flying))) .. " left" or ("At the flight master, choose %s"):format(ns.PlaceName(l.b))
@@ -53,8 +54,23 @@ local function button(parent, text, w, click)
 	return b
 end
 
+-- the map's window over the list would cut it in half: the list makes way for it while the map is open
+Cover = function()
+	if not f or not trip then return end
+	local map, over = WorldMapFrame, false
+	if map and map:IsVisible() and f:GetLeft() and map:GetLeft() then
+		local k = map:GetEffectiveScale() / f:GetEffectiveScale()
+		over = f:GetLeft() < map:GetRight() * k and f:GetRight() > map:GetLeft() * k and f:GetBottom() < map:GetTop() * k and f:GetTop() > map:GetBottom() * k
+	end
+	f:SetAlpha(over and 0 or 1)
+	f:EnableMouse(not over)
+	for _, b in ipairs(rows) do b:EnableMouse(not over) end
+	for _, b in ipairs({ f.stop, f.again }) do b:EnableMouse(not over) end
+end
+T.Cover = function() Cover() end
+
 local function Build()
-	f = CreateFrame("Frame", "FlightMasterForeverTrip", UIParent, "BackdropTemplate")
+	f = CreateFrame("Frame", "FlightMasterForeverTrip", UIParent)
 	f:SetSize(WIDTH, 100)
 	f:SetClampedToScreen(true)
 	f:SetMovable(true)
@@ -65,8 +81,9 @@ local function Build()
 		f:StopMovingOrSizing()
 		local p, _, rp, x, y = f:GetPoint(1)
 		ns.db.tripAt = { p, rp, x, y }
+		Cover()
 	end)
-	ns.Backdrop(f, 0.043, 0.043, 0.043, 0.72, 0.84, 0.66, 0.38, 0.35)
+	ns.Backdrop(f, 0.043, 0.043, 0.043, 0.75, 0, 0, 0, 0)
 	f.title = ns.Text(f, "GameFontNormal")
 	f.title:SetPoint("TOPLEFT", 10, -9)
 	f.title:SetPoint("TOPRIGHT", -80, -9)
@@ -75,7 +92,7 @@ local function Build()
 	f.left:SetPoint("TOPRIGHT", -10, -9)
 	f.rule = f:CreateTexture(nil, "ARTWORK")
 	f.rule:SetColorTexture(0.84, 0.66, 0.38, 0.35)
-	f.rule:SetHeight(1)
+	f.rule:SetHeight(ns.Hair(f))
 	f.rule:SetPoint("TOPLEFT", 10, -27)
 	f.rule:SetPoint("TOPRIGHT", -10, -27)
 	f.stop = button(f, "End trip", 60, function() T.Stop() end)
@@ -141,6 +158,7 @@ local function Draw()
 	end
 	for i = #legs + 1, #rows do rows[i]:Hide() end
 	f:SetHeight(-y + 28)
+	Cover()
 end
 
 function T.Go(step)

@@ -135,12 +135,12 @@ function P.Any() return next(shown) ~= nil end
 --------------------------------------------------------------------------------
 
 local function Card()
-	card = CreateFrame("Frame", "FlightMasterForeverPlace", UIParent, "BackdropTemplate")
+	card = CreateFrame("Frame", "FlightMasterForeverPlace", UIParent)
 	card:SetFrameStrata("DIALOG")
 	card:SetClampedToScreen(true)
 	card:EnableMouse(true)
 	card:SetSize(WIDTH, 100)
-	ns.Glass(card, 0.98)
+	ns.Glass(card)
 	card.name = ns.Text(card, "GameFontNormal")
 	card.name:SetPoint("TOPLEFT", 10, -9)
 	card.name:SetWidth(WIDTH - 40)

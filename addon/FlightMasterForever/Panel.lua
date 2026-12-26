@@ -87,10 +87,10 @@ Panel.Find = Find
 local ROWS, ROW = 12, 20
 local function List()
 	if list then return list end
-	list = CreateFrame("Frame", nil, f, "BackdropTemplate")
+	list = CreateFrame("Frame", nil, f)
 	list:SetFrameStrata("DIALOG")
 	list:SetSize(BOXW, ROWS * ROW + 8)
-	ns.Glass(list, 0.99)
+	ns.Glass(list)
 	list:EnableMouse(true)
 	list:EnableMouseWheel(true)
 	list.rows, list.top = {}, 0
@@ -130,7 +130,7 @@ end
 
 local HEREITEM = { name = "Where I am", zone = "", here = true }
 local function Box(label, set, extra, only)
-	local b = CreateFrame("EditBox", nil, body, "BackdropTemplate")
+	local b = CreateFrame("EditBox", nil, body)
 	b:SetSize(BOXW, 30)
 	b.only = only
 	-- (gold while it's typed in, or where a dragged box will land)
@@ -386,7 +386,7 @@ end
 local function Card(i)
 	local c = cards[i]
 	if c then return c end
-	c = CreateFrame("Button", nil, body, "BackdropTemplate")
+	c = CreateFrame("Button", nil, body)
 	c:SetWidth(INNER)
 	c.time = ns.Text(c, "GameFontNormalLarge", "RIGHT")
 	c.time:SetPoint("TOPRIGHT", -10, -9)
@@ -400,7 +400,7 @@ local function Card(i)
 	c.why = ns.Text(c, "GameFontHighlightSmall")
 	c.rule = c:CreateTexture(nil, "ARTWORK")
 	c.rule:SetColorTexture(0.84, 0.66, 0.38, 0.22)
-	c.rule:SetHeight(1)
+	c.rule:SetHeight(ns.Hair(c))
 	c.steps = {}
 	function c:Edge(over)
 		if self.on then ns.Backdrop(self, 0.12, 0.1, 0.07, 1, 0.84, 0.66, 0.38, 0.9)
@@ -624,7 +624,7 @@ local function PickRow(i)
 	r.hi:SetColorTexture(0.84, 0.66, 0.38, 0.12)
 	r.rule = r:CreateTexture(nil, "BACKGROUND")
 	r.rule:SetColorTexture(0.84, 0.66, 0.38, 0.18)
-	r.rule:SetHeight(1)
+	r.rule:SetHeight(ns.Hair(r))
 	r.rule:SetPoint("BOTTOMLEFT")
 	r.rule:SetPoint("BOTTOMRIGHT")
 	r.icon = r:CreateTexture(nil, "ARTWORK")
@@ -919,7 +919,7 @@ function Panel.Settings(on, inn)
 end
 
 local function Build()
-	f = CreateFrame("Frame", "FlightMasterForeverPanel", UIParent, "BackdropTemplate")
+	f = CreateFrame("Frame", "FlightMasterForeverPanel", UIParent)
 	f:SetSize(WIDTH, 700)
 	f:SetFrameStrata("HIGH")
 	f:EnableMouse(true)
@@ -937,7 +937,7 @@ local function Build()
 	for _, at in ipairs({ { "TOP", -34 }, { "BOTTOM", FOOT - 2 } }) do
 		local rule = f:CreateTexture(nil, "ARTWORK")
 		rule:SetColorTexture(0.84, 0.66, 0.38, 0.25)
-		rule:SetHeight(1)
+		rule:SetHeight(ns.Hair(f))
 		rule:SetPoint(at[1] .. "LEFT", 1, at[2])
 		rule:SetPoint(at[1] .. "RIGHT", -1, at[2])
 	end
@@ -959,7 +959,7 @@ local function Build()
 
 	tab = ns.Button(UIParent, "Flight Master", 104, 24, false, function() Panel.Set(true) end)
 	tab:SetFrameStrata("HIGH")
-	ns.Glass(tab, 0.92)
+	ns.Glass(tab)
 	tab:SetScript("OnEnter", function()
 		if not (OpenMapAPI and OpenMapAPI.RegisterMenuToggle) then return end
 		GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
@@ -1071,6 +1071,7 @@ function Panel.Attach()
 	ns.MapLayer.Attach()
 	WorldMapFrame:HookScript("OnShow", Shown)
 	WorldMapFrame:HookScript("OnHide", Shown)
+	for _, when in ipairs({ "OnShow", "OnHide", "OnSizeChanged" }) do WorldMapFrame:HookScript(when, ns.Trip.Cover) end
 	WorldMapFrame:HookScript("OnSizeChanged", function() if WorldMapFrame:IsShown() then Side() end end)
 	ns.OnChange(function() if f:IsShown() then Refresh() else Panel.Places() end end)
 	local OM = OpenMapAPI
