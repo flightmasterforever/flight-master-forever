@@ -383,6 +383,7 @@ ns.On("ADDON_LOADED", function(name)
 	FlightMasterForeverCharDB = FlightMasterForeverCharDB or {}
 	ns.db, ns.char = FlightMasterForeverDB, FlightMasterForeverCharDB
 	if ns.db.open == nil then ns.db.open = true end
+	ns.db.places = nil              -- (a switch up to 0.5.2)
 	-- learned: flight point -> true; scanned: continent -> true once one of its flight masters has been opened
 	-- mine: flight point -> true or false, what the player says about it
 	ns.char.learned, ns.char.scanned, ns.char.mine = ns.char.learned or {}, ns.char.scanned or {}, ns.char.mine or {}
@@ -399,7 +400,7 @@ ns.On("PLAYER_LOGIN", function()
 	end
 end)
 
--- a report to send with a problem: versions, the map's state and the last click. Nothing about the character or account
+-- a report to send with a problem: versions, and the map's state. Nothing about the character or account
 local report
 function ns.Debug()
 	local out = {}
@@ -422,7 +423,6 @@ function ns.Debug()
 		if OM then add("OpenMap's art level", tostring(OM.ArtTopLevel())) end
 	else add("Map", "closed") end
 	add("Planner", ns.db.open and "open" or "closed")
-	ns.Places.Report(add)
 	if not report then
 		report = CreateFrame("Frame", "FlightMasterForeverReport", UIParent)
 		report:SetFrameStrata("DIALOG")

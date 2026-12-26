@@ -177,29 +177,18 @@ check("takes over the flights OpenMap saw, only where it saw none itself", ev("n
 do("OpenMapCharDB = { worldmap = 'something else' } ns.ReadOpenMap()")
 do('INN = "Stormwind City" SlashCmdList.FLIGHTMASTERFOREVER("forget") Wait(1)')
 
-# ---- places on the map ----
-do('ns.Panel.Plan(nil, nil) Wait(1)')
-pin = """(function(name, fac) for _, f in ipairs(FRAMES) do if f.kind == "Button" and f.back and f:IsVisible() then
-  for id, o in pairs(ns.Router.N) do if o.name == name and o.f[fac or "A"] then local x, y = f:Rect() if PINOF(f) == id then return f end end end end end end)"""
-do("""function PINOF(f) local l, b, w, h = f:Rect() local best, bd
-  for id, o in pairs(ns.Router.N) do if id ~= ns.Router.HERE and o.f[ns.Router.C.fac] then local c, n, w2 = ns.Router.World(o.x, o.y) if c then local u, v = S.FromYards(c, n, w2) local cl, cb, cw, ch = WorldMapFrame.ScrollContainer:Rect()
-    local d = math.abs(cl + u * cw - l - w / 2) + math.abs(cb + ch - v * ch - b - h / 2) if not bd or d < bd then best, bd = id, d end end end end return best, bd end""")
-pinned = lambda: {G.ns.Router.N[ev("PINOF")(f)[0]].name for f in ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.back and f.kind == 'Button' and f:IsVisible() then t[#t + 1] = f end end return t end)()").values()}
-# (OpenMap's own icon on a place, which gets the click)
-do("function THEIRS(p) local b = CreateFrame('Button', nil, WorldMapFrame.ScrollContainer) b:SetSize(22, 22) b:SetPoint('CENTER', p, 'CENTER', 0, 0) return b end")
-click = lambda name: do("ICON = THEIRS((%s)([[%s]])) ClickAt(ICON, ICON)" % (pin, name))
-unseen = lambda: ev("(function() for _, f in ipairs(FRAMES) do if f.back and f.kind == 'Button' and f:IsVisible() and (f.alpha > 0 or f.mouse) then return false end end return true end)()")
-card = lambda: plain(ev("FlightMasterForeverPlace and FlightMasterForeverPlace:IsVisible() and Texts(FlightMasterForeverPlace) or ''"))
-names = pinned(); check("only flight points are on the map", {"Lakeshire", "Booty Bay"} <= names and all(any(o.name == n and o.fp for o in G.ns.Router.order.values()) for n in names))
-check("OpenMap's icons stay as they are: nothing of ours is drawn on them or takes the mouse", unseen())
-check("each icon is on its place", max(ev("PINOF")(f)[1] for f in ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.back and f.kind == 'Button' and f:IsVisible() then t[#t + 1] = f end end return t end)()").values()) < 1)
-click("Booty Bay"); t = card(); print("   ", t.replace("\n", " | "))
-check("a click shows the place and its direct flights", "Stranglethorn, flight point" in t and "Darkshire" in t and "direct flights" in t and "Also 1 boat from here" in t); shot("7-place")
-do('Click("Go here") Wait(1)'); check("Go here plans the trip", "Boat" not in panel().split("Fastest")[0] and "Fly to Booty Bay" in panel() and card() == "")
-click("Gadgetzan"); do('Click("Start here") Wait(1)'); check("Start here sets the start", "Gadgetzan | FROM" in panel().replace("\n", " | "))
-do('TO:SetFocus() Wait(1)'); names = pinned(); check("filling in a box shows the dungeons too, but no towns", "The Deadmines" in names and all(any(o.name == n and (o.fp or o.inst) for o in G.ns.Router.order.values()) for n in names) and "Goldshire" not in names)
-click("The Deadmines"); do("Wait(1)"); check("and a click fills it in", "The Deadmines | TO" in panel().replace("\n", " | ") and "The Deadmines" not in pinned())
-do("ns.Panel.Settings(true)"); check("the gear's page has the switch for that", "Click OpenMap's flight masters: on" in panel()); do('Click("Click OpenMap") Wait(1)'); check("its clicks can be left to OpenMap", not pinned() and "flight masters: off" in panel()); do('Click("Click OpenMap") Wait(1) ns.Panel.Settings(false)')
+# ---- the map stays the map's: the route is drawn on it, nothing on it is there to click ----
+do("ns.Panel.Settings(true)"); t = panel(); check("nothing on the gear's page about clicks on the map", "Click OpenMap" not in t and "icons" not in t); do("ns.Panel.Settings(false)")
+check("no buttons of ours on the map", ev("""(function() for _, f in ipairs(FRAMES) do if f.kind == 'Button' and f:IsVisible() then local p = f.parent while p do
+  if p == WorldMapFrame.ScrollContainer then return false end p = p.parent end end end return true end)()"""))
+do("ns.Panel.Plan(5, -203) TO:Pick(ns.Router.N[-203]) Wait(1)")
+
+# ---- Zephras Isle: drawn up to the skyship, not over to the isle ----
+drawn = lambda: ev("(function() local n, l = 0, 0 for _, f in ipairs(FRAMES) do if f.kind == 'Line' and f:IsVisible() then l = l + 1 end end return l end)()")
+badges = lambda: ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.edge and f.fill and f.kind ~= 'Line' and f:IsVisible() then local p = f.parent while p and p ~= WorldMapFrame.ScrollContainer do p = p.parent end if p then t[#t + 1] = f.text and f.text.str or '' end end end return #t end)()")
+do("ns.Panel.Plan(5, -108) Wait(1)"); legs = ev("#ns.Panel.Plan(5, -108)[1].legs"); t = panel(); print("   ", legs, "steps,", badges(), "marks,", drawn(), "lines"); shot("7-zephras")
+check("the steps up to the isle are drawn, not the skyship", "Skyship to Valanaar" in t and legs > 1 and badges() == legs and drawn() > 0)
+do("ns.Panel.Plan(-108, -4) Wait(1)"); check("nor the way off it", badges() == 0 and drawn() == 0)
 
 # ---- class teleports and engineering ----
 do("""SPELLS[3561], ITEMS[18986], COOLDOWN[18986] = true, 1, { NOW - 600, 14400 } ns.Panel.Settings(true) ns.Panel.Plan(39, 2) ns.Panel.Settings(true)""")
@@ -213,26 +202,13 @@ do("Click('Gadgetzan') Wait(1)"); check("a click on one plans the trip", "Gadget
 do("ns.Panel.Plan(nil, nil) ns.Panel.Swap() Wait(1)"); check("swapping an empty planner does nothing", "Where I am" in panel() and "Where to?" in panel())
 check("small towns aren't offered, cities are", not any(o.name == "Goldshire" for o in ev("function(q) return ns.Panel.Find(q, ns.Panel.Major) end")("goldshire").values())
       and all(any(o.name == n for o in ev("function(q) return ns.Panel.Find(q, ns.Panel.Major) end")(n).values()) for n in ("Darnassus", "Stormwind", "Ironforge", "The Deadmines")))
-do("ns.Panel.Set(false) Wait(1)"); click("Booty Bay"); check("planner closed: a click still opens the card", "Go here" in card())
-take = lambda got="ICON": (do("FlightMasterForeverPlace:Hide() ICON = THEIRS((%s)('Booty Bay')) ClickAt(ICON, %s)" % (pin, got)), card())[1]
-do("KEY = 'CTRL'"); check("a Ctrl-click is left to OpenMap", take() == ""); do("KEY = nil")
-check("a click on a window over the map is left alone", take("UIParent") == "")
-check("and so is one on the map itself, or on an icon that isn't on the place", take("WorldMapFrame:GetCanvas()") == "" and take("(function() ICON:SetPoint('CENTER', WorldMapFrame.ScrollContainer, 'CENTER', 0, 0) return ICON end)()") == "")
-do("GameTooltip:SetOwner(ICON) ICON = THEIRS((%s)('Booty Bay')) FOCI = ICON GameTooltip:SetOwner(ICON) GameTooltip:Show() Wait(1) Wait(1)" % pin); check("OpenMap's tooltip gets one line of ours", ev("#GameTooltip.tip") == 1 and "start or end a trip" in ev("GameTooltip.tip[1]"))
-take(); do("SlashCmdList.FLIGHTMASTERFOREVER('debug')"); t = ev("Texts(FlightMasterForeverReport)"); print("   ", t.replace("\n", " | "))
-check("/fmf debug reports the click", "Booty Bay, taken" in t); do("FlightMasterForeverReport:Hide()")
-do("mod.IsStitched = function() return false end OpenMapAPI.IsStitched = mod.IsStitched ns.MapLayer.Place(true) ns.Panel.Label()")
-check("on the game's own map the icons are ours", not unseen() and "Booty Bay" in pinned()); do("FlightMasterForeverPlace:Hide() local p = (%s)('Booty Bay') ClickAt(p, p)" % pin); check("and take their own clicks", "Go here" in card())
-do("mod.IsStitched = function() return true end OpenMapAPI.IsStitched = mod.IsStitched ns.MapLayer.Place(true)")
-do('Click("Go here") Wait(1)'); check("Go here opens the planner with it", "Booty Bay | TO" in panel().replace("\n", " | "));
 
 # ---- not learned ----
 do('ns.Panel.Plan(5, 40 - 1) Wait(1) Click("Haven\'t learned one of these?") Wait(1)'); t = panel(); check("lists the flight points the route needs", "Darkshire" in t and "Not learned?" in t and "Done" in t); shot("8-not-learned")
 do("""for _, f in ipairs(FRAMES) do if f.id == 12 and f.name and f:IsVisible() then f:Fire("OnClick") break end end Wait(1)""")
 t = panel(); check("Not learned? leaves it out and plans again", "Not learned: Darkshire" in t and "Darkshire" not in t.split("Fastest")[1] and "Fly to Darkshire" not in t and ev("ns.char.mine[12]") is False); shot("9-left-out")
 do("Click('Done') Click('Darkshire') Wait(1)"); check("and Undo puts it back", "Not learned: Darkshire" not in panel() and ev("ns.char.mine[12]") is None)
-click("Darkshire"); do('Click("I haven\'t learned this one") Wait(1)'); check("the place's card does the same", "Not learned. I have this one" in card())
-do('TAXI = { { "Lakeshire, Redridge", "CURRENT" }, { "Darkshire, Duskwood", "REACHABLE" } } Event("TAXIMAP_OPENED") Wait(1)'); check("the flight master's list has the last word", ev("ns.char.mine[12]") is None and ev("ns.char.learned[12]") is True and "I haven't learned this one" in card())
+do('TAXI = { { "Lakeshire, Redridge", "CURRENT" }, { "Darkshire, Duskwood", "REACHABLE" } } Event("TAXIMAP_OPENED") Wait(1)'); check("the flight master's list has the last word", ev("ns.char.mine[12]") is None and ev("ns.char.learned[12]") is True)
 do('SlashCmdList.FLIGHTMASTERFOREVER("forget") Wait(1)')
 
 # ---- swap and order ----

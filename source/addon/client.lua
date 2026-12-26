@@ -240,15 +240,6 @@ function Texts(o)
 	end
 	return table.concat(out, "\n")
 end
--- a click at a frame's middle that the game gives to another frame (got)
-function ClickAt(f, got)
-	local l, b, w, h = f:Rect()
-	CURSOR[1], CURSOR[2], FOCI = l + w / 2, b + h / 2, got
-	Event("GLOBAL_MOUSE_DOWN", "LeftButton")
-	Event("GLOBAL_MOUSE_UP", "LeftButton")
-	if got == f then got:Fire("OnClick", "LeftButton") end
-	Wait(0.05)
-end
 function Click(text)
 	for i = #FRAMES, 1, -1 do
 		local t = FRAMES[i]

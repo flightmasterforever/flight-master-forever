@@ -362,30 +362,6 @@ local function flights(ex)
 	return list
 end
 
--- the direct flights out of a place, the shortest first: { b, t, cost }
-function R.Direct(id)
-	local list = {}
-	for _, e in ipairs(out[id] or {}) do
-		if fly(e[1]) and fly(e[2]) then list[#list + 1] = { b = e[2], t = e[4] / SPEED, cost = e[3] } end
-	end
-	table.sort(list, function(p, q) if p.t ~= q.t then return p.t < q.t end return p.b < q.b end)
-	return list
-end
--- the boats and the like from a place, in words: "2 boats, 1 zeppelin"
-function R.Rides(id)
-	local n, seen, kinds, words = {}, {}, {}, {}
-	local name = N[id].name
-	for _, t in ipairs(D.rides) do
-		if t[3]:find(C.fac, 1, true) and (N[t[4]].name == name or N[t[5]].name == name) and not seen[t[2]] then
-			seen[t[2]] = true
-			if not n[t[1]] then n[t[1]] = 0 kinds[#kinds + 1] = t[1] end
-			n[t[1]] = n[t[1]] + 1
-		end
-	end
-	for i, k in ipairs(kinds) do words[i] = n[k] .. " " .. k:lower() .. (n[k] > 1 and "s" or "") end
-	return table.concat(words, ", ")
-end
-
 --------------------------------------------------------------------------------
 -- The ways from place to place, and the quickest through them
 --------------------------------------------------------------------------------

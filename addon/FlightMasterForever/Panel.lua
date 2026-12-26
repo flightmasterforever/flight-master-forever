@@ -133,7 +133,6 @@ local HEREITEM = { name = "Where I am", zone = "", here = true }
 local function Box(label, set, extra, only)
 	local b = CreateFrame("EditBox", nil, body)
 	b:SetSize(BOXW, 30)
-	b.only = only
 	-- (gold while it's typed in, or where a dragged box will land)
 	function b:Edge(on) ns.Backdrop(b, 0.09, 0.085, 0.075, 1, 0.84, 0.66, 0.38, on and 1 or 0.3) end
 	b:Edge()
@@ -164,7 +163,7 @@ local function Box(label, set, extra, only)
 		b:ClearFocus()
 		Refresh(true)
 	end
-	b:SetScript("OnEditFocusGained", function() b:Edge(true) b.hint:Hide() b:HighlightText() b:Offer("") Panel.Places() end)
+	b:SetScript("OnEditFocusGained", function() b:Edge(true) b.hint:Hide() b:HighlightText() b:Offer("") end)
 	b:SetScript("OnEditFocusLost", function()
 		b:HighlightText(0, 0)
 		b:Edge()
@@ -172,7 +171,6 @@ local function Box(label, set, extra, only)
 		C_Timer.After(0.15, function()
 			if list and list.box == b and not b:HasFocus() then list:Hide() end
 			if not b:HasFocus() then Panel.Draw() end
-			Panel.Places()
 		end)
 	end)
 	b:SetScript("OnTextChanged", function(_, user) if user then b:Offer(b:GetText()) end end)
@@ -319,26 +317,12 @@ local function Remember(id)
 	r[6] = nil
 end
 
--- a place clicked on the map, as the start or the destination
-function Panel.Choose(which, o)
-	if not ns.db.open then Panel.Set(true) end
-	if which == "from" then here, from = false, o.id else to = o.id Remember(to) end
+-- a place clicked in the list of quick picks
+function Panel.Choose(o)
+	to = o.id
+	Remember(to)
 	Refresh(true)
 end
--- the switch for the flight masters on the map: what it does depends on whose icons they are
-function Panel.Label()
-	if not (body and body.set) then return end
-	local off = ns.db.places == false
-	body.set.places.text:SetText(ns.MapLayer.OpenMap() and "Click OpenMap's flight masters: " .. (off and "off" or "on")
-		or "Flight master icons: " .. (off and "hidden" or "shown"))
-end
--- the places on the map: the ones a box being filled in takes, or the ones to click
-function Panel.Places()
-	local box
-	for _, b in pairs(boxes) do if b:HasFocus() then box = b end end
-	ns.Places.Update(WorldMapFrame:IsShown(), box)
-end
-
 --------------------------------------------------------------------------------
 -- The routes
 --------------------------------------------------------------------------------
@@ -635,7 +619,7 @@ local function PickRow(i)
 	r.zone = ns.Text(r, "GameFontHighlightSmall")
 	r.zone:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
 	r.zone:SetTextColor(0.61, 0.58, 0.54)
-	r:SetScript("OnClick", function() Panel.Choose("to", r.o) end)
+	r:SetScript("OnClick", function() Panel.Choose(r.o) end)
 	body.picks[i] = r
 	return r
 end
@@ -692,7 +676,6 @@ local function DrawSettings(y)
 	boxes.inn:SetShown(settings and body.picking and true or false)
 	if not settings then return y end
 	s:SetPoint("TOPLEFT", 0, y)
-	Panel.Label()
 	local fl, h, at = ns.flights, ns.hearth, -30
 	s.known:SetText((fl.kalimdor or fl.east) and ns.GREEN .. "Learned flights:|r " .. fl.got .. " of " .. fl.all or ns.GREEN .. "Learned flights:|r not read yet")
 	s.known:SetPoint("TOPLEFT", 2, at)
@@ -720,8 +703,6 @@ local function DrawSettings(y)
 		boxes.inn:SetPoint("TOPLEFT", 0, y + at)
 		at = at - 38
 	end
-	s.places:SetPoint("TOPLEFT", 2, at)
-	at = at - 26
 	s.note:SetPoint("TOPLEFT", 2, at)
 	at = at - s.note:GetStringHeight() - 8
 	s:SetHeight(-at)
@@ -833,12 +814,10 @@ Refresh = function(fit)
 	Plan()
 	f.minutes = Minutes()
 	if fit then
-		ns.Places.Close()
 		settings = false
 	end
 	if not to then PlanPicks(Start()) end
 	Panel.Draw()
-	Panel.Places()
 	if #routes > 0 then
 		ns.MapLayer.Show(routes[picked])
 		if fit then ns.MapLayer.Fit() end
@@ -918,7 +897,7 @@ local function Shown()
 	f:SetShown(on and ns.db.open)
 	Tab()
 	if on then Side() end
-	if on and ns.db.open then Refresh() else Panel.Places() if on then Panel.ShowTrip() end end
+	if on and ns.db.open then Refresh() elseif on then Panel.ShowTrip() end
 	if not on and list then list:Hide() end
 	if OpenMapAPI and OpenMapAPI.RefreshMenuToggles then OpenMapAPI.RefreshMenuToggles() end
 end
@@ -1064,12 +1043,6 @@ local function Build()
 	set.tele:SetWidth(INNER - 4)
 	set.tele:SetSpacing(2)
 	set.inn = ns.Link(set, INNER - 4, function() body.picking = not body.picking Panel.Draw() end)
-	set.places = ns.Link(set, INNER - 4, function()
-		ns.db.places = ns.db.places == false
-		ns.Places.Close()
-		Panel.Draw()
-		Panel.Places()
-	end)
 	set.note = ns.Text(set, "GameFontDisableSmall")
 	set.note:SetWidth(INNER - 4)
 	set.note:SetSpacing(3)
@@ -1107,7 +1080,7 @@ function Panel.Attach()
 	WorldMapFrame:HookScript("OnHide", Shown)
 	for _, when in ipairs({ "OnShow", "OnHide", "OnSizeChanged" }) do WorldMapFrame:HookScript(when, ns.Trip.Cover) end
 	WorldMapFrame:HookScript("OnSizeChanged", function() if WorldMapFrame:IsShown() then Side() end end)
-	ns.OnChange(function() if f:IsShown() then Refresh() else Panel.Places() end end)
+	ns.OnChange(function() if f:IsShown() then Refresh() end end)
 	local OM = OpenMapAPI
 	if OM and OM.major == 1 and OM.RegisterMenuToggle then
 		-- (OpenMap doesn't say when a star is put on or taken off)

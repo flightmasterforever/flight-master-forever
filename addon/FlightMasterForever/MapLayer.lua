@@ -56,7 +56,7 @@ end
 
 local function Place(force)
 	local map = WorldMapFrame
-	if not (under and map:IsShown()) or (#pieces == 0 and not force and not ns.Places.Any()) then return end
+	if not (under and map:IsShown()) or (#marks == 0 and not force) then return end
 	local OM, id, scale = OpenMap(), map:GetMapID(), map.ScrollContainer:GetCanvasScale()
 	if not id or not scale or scale <= 0 then return end
 	local moved = force or at.map ~= id or at.OM ~= OM
@@ -69,8 +69,6 @@ local function Place(force)
 		under:SetFrameLevel(math.min(9990, top + 1))
 		over:SetFrameLevel(math.min(9995, top + PINS + 10))
 	end
-	ns.Places.Place(canvas, scale, moved and math.min(9900, canvas:GetFrameLevel() + 100 + PINS),
-		function(p) return Project(OM, id, p) end, OM ~= nil)
 	local n = 0
 	for _, piece in ipairs(pieces) do
 		local px, py
@@ -110,12 +108,15 @@ end
 
 M.Place, M.OpenMap = Place, OpenMap
 
--- draw a route, from its leg `first` on (nil: nothing)
+-- draw a route, from its leg `first` on (nil: nothing). Zephras Isle has no place on the world map, so the way there isn't
+-- drawn: only the steps up to it, and on from it
 function M.Show(route, first)
 	pieces, marks = {}, {}
 	for i = first or 1, route and #route.legs or 0 do
 		local l = route.legs[i]
-		if R.N[l.a] and R.N[l.b] then
+		local a, b = R.N[l.a], R.N[l.b]
+		if a and b and not (R.World(a.x, a.y) and R.World(b.x, b.y)) then a = nil end
+		if a and b then
 			local pts, piece = R.LegPoints(l), {}
 			if l.kind == "fly" then pts = Smooth(pts) end
 			local function point(x, y)
@@ -145,13 +146,11 @@ function M.Show(route, first)
 				for _, p in ipairs(pts) do point(p[1], p[2]) end
 			end
 			if #piece > 1 then pieces[#pieces + 1] = piece end
-			local o = R.N[l.b]
-			local c, north, west = R.World(o.x, o.y)
-			if c then marks[#marks + 1] = { c, north, west, text = i, kind = i == #route.legs and "last" or nil } end
+			local c, north, west = R.World(b.x, b.y)
+			marks[#marks + 1] = { c, north, west, text = i, kind = i == #route.legs and "last" or nil }
 			if i == (first or 1) then
-				o = R.N[l.a]
-				c, north, west = R.World(o.x, o.y)
-				if c then marks[#marks + 1] = { c, north, west, text = "", kind = "start" } end
+				c, north, west = R.World(a.x, a.y)
+				marks[#marks + 1] = { c, north, west, text = "", kind = "start" }
 			end
 		end
 	end
@@ -184,7 +183,6 @@ end
 function M.Attach()
 	local map = WorldMapFrame
 	local canvas = map:GetCanvas()
-	ns.Places.Attach(canvas)
 	under, over = CreateFrame("Frame", nil, canvas), CreateFrame("Frame", nil, canvas)
 	under:SetAllPoints(canvas)
 	over:SetAllPoints(canvas)
@@ -193,7 +191,7 @@ function M.Attach()
 	local OM = OpenMapAPI
 	if OM and OM.major == 1 and OM.RegisterCallback then
 		OM.RegisterCallback(M, "OpenMap_ViewChanged", function() Place() end)
-		OM.RegisterCallback(M, "OpenMap_StitchedChanged", function() Place(true) ns.Panel.Label() end)
+		OM.RegisterCallback(M, "OpenMap_StitchedChanged", function() Place(true) end)
 	end
 	-- the lines keep their width on screen while the map zooms
 	local wait = 0
