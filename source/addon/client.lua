@@ -119,6 +119,7 @@ function M:CreateLine(_, layer, _, sub) local t = New("Line", self) t.layer, t.s
 function M:CreateFontString(_, layer, font) local t = New("FontString", self) t.layer, t.font = layer, assert(FONT[font], font) return t end
 function M:SetColorTexture(...) self.color = { ... } end
 function M:SetTexCoord() end
+function M:SetHitRectInsets(...) self.hit = { ... } end
 function M:SetDesaturated(v) self.grey = v end
 function M:SetTexture(p) self.tex = p end
 function M:SetVertexColor(...) self.color = { ... } end

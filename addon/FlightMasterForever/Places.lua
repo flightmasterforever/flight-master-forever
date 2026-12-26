@@ -9,7 +9,7 @@ local C = R.C
 local P = {}
 ns.Places = P
 
-local SIZE, WIDTH = 18, 240
+local SIZE, WIDTH = 22, 240               -- (as big as OpenMap's own flight icons, which these cover)
 local root, card
 local pins, shown = {}, {}               -- the icons made so far, by place, and the places to show
 local wanted                             -- the box being filled in, or nil
@@ -46,6 +46,8 @@ local function Pin(o)
 	if p then return p end
 	p = CreateFrame("Button", nil, root)
 	p:SetSize(SIZE, SIZE)
+	-- (and their dark edge: a click near the rim would pick OpenMap's icon under this one)
+	p:SetHitRectInsets(-4, -4, -4, -4)
 	p.back = p:CreateTexture(nil, "BACKGROUND")
 	p.back:SetTexture(CIRCLE)
 	p.back:SetVertexColor(0.05, 0.04, 0.03, 0.8)
