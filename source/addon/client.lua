@@ -12,6 +12,7 @@ do local old = xpcall xpcall = function(f, h, ...) local a = { ... } return old(
 strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 CURSOR = { 0, 0 }
 GetCursorPosition = function() return CURSOR[1], CURSOR[2] end
+C_AddOns = { GetAddOnMetadata = function() return "test" end }
 GetTime = function() return NOW end
 InCombatLockdown = function() return false end
 CreateVector2D = function(x, y) return { x = x, y = y, GetXY = function(v) return v.x, v.y end } end

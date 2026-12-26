@@ -191,9 +191,14 @@ local function SetRows(list)
 	for i = 2, #list do
 		if type(list[i]) == "table" then
 			local x, y = ns.MyPlace()
-			local id, near
-			if x then id, near = R.SetHere(x, y) end
-			list[i] = near or id or false
+			local near, best
+			for _, o in ipairs(x and R.order or {}) do
+				if o.f[C.fac] and not o.inst and Panel.Major(o) then
+					local d = (o.x - x) ^ 2 + (o.y - y) ^ 2
+					if not best or d < best then near, best = o.id, d end
+				end
+			end
+			list[i] = near or false
 		end
 	end
 	here = type(list[1]) == "table"
@@ -262,6 +267,7 @@ end
 
 -- a place clicked on the map, as the start or the destination
 function Panel.Choose(which, o)
+	if not ns.db.open then Panel.Set(true) end
 	if which == "from" then here, from = false, o.id else to = o.id end
 	Refresh(true)
 end
@@ -269,7 +275,7 @@ end
 function Panel.Places()
 	local box
 	for _, b in pairs(boxes) do if b:HasFocus() then box = b end end
-	ns.Places.Update(f:IsShown(), box)
+	ns.Places.Update(WorldMapFrame:IsShown(), box, not f:IsShown())
 end
 
 --------------------------------------------------------------------------------
@@ -593,7 +599,7 @@ local function Shown()
 	f:SetShown(on and ns.db.open)
 	tab:SetShown(on and not ns.db.open)
 	if on then Side() end
-	if on and ns.db.open then Refresh() else ns.Places.Update(false) if on then Panel.ShowTrip() end end
+	if on and ns.db.open then Refresh() else Panel.Places() if on then Panel.ShowTrip() end end
 	if not on and list then list:Hide() end
 	if OpenMapAPI and OpenMapAPI.RefreshMenuToggles then OpenMapAPI.RefreshMenuToggles() end
 end
@@ -650,12 +656,16 @@ local function Build()
 		view:SetVerticalScroll(math.max(0, math.min(math.max(0, body:GetHeight() - view:GetHeight()), view:GetVerticalScroll() - d * 40)))
 	end)
 
-	local function notHere(o) return not o.druid end
-	boxes.from = Box("FROM", function(o) here = o and o.here or false from = o and o.id or nil end, HEREITEM, notHere)
-	boxes.to = Box("TO", function(o) to = o and o.id or nil end, nil, notHere)
+	-- (small towns without a flight master aren't offered. Darnassus has its flight master down in Rut'theran, and
+	-- Valanaar is where the skyships to Zephras Isle land)
+	local CITY = { [-104] = true, [-108] = true }
+	local function major(o) return (o.fp or o.inst or CITY[o.id]) and not o.druid end
+	Panel.Major = major
+	boxes.from = Box("FROM", function(o) here = o and o.here or false from = o and o.id or nil end, HEREITEM, major)
+	boxes.to = Box("TO", function(o) to = o and o.id or nil end, nil, major)
 	for i = 1, 3 do
 		-- (a stop taken away closes the gap; an emptied one goes too)
-		boxes[i] = Box("STOP", function(o) if o then stops[i] = o.id else table.remove(stops, i) end end, nil, notHere)
+		boxes[i] = Box("STOP", function(o) if o then stops[i] = o.id else table.remove(stops, i) end end, nil, major)
 	end
 	boxes.inn = Box("INN", function(o) body.picking = false if o then ns.SetInn(o.id) end end, nil,
 		function(o) return (o.fp or o.town) and not o.druid end)
@@ -689,6 +699,10 @@ local function Build()
 		Panel.Draw()
 		Panel.Places()
 	end)
+
+	local version = ns.Text(body.places, "GameFontDisableSmall", "RIGHT")
+	version:SetPoint("TOPRIGHT")
+	version:SetText(ns.Read(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, "FlightMasterForever", "Version") or "")
 
 	body.known = ns.Text(body, "GameFontHighlightSmall")
 	body.known:SetWidth(INNER - 2)
@@ -737,7 +751,7 @@ function Panel.Attach()
 	WorldMapFrame:HookScript("OnShow", Shown)
 	WorldMapFrame:HookScript("OnHide", Shown)
 	WorldMapFrame:HookScript("OnSizeChanged", function() if WorldMapFrame:IsShown() then Side() end end)
-	ns.OnChange(function() if f:IsShown() then Refresh() end end)
+	ns.OnChange(function() if f:IsShown() then Refresh() else Panel.Places() end end)
 	local OM = OpenMapAPI
 	if OM and OM.major == 1 and OM.RegisterMenuToggle then
 		OM.RegisterMenuToggle("FlightMasterForever", {

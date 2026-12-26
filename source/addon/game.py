@@ -54,9 +54,9 @@ L.execute("""
     return ((k[3] - w) / k[4] - VIEW[1]) / VIEW[3], ((k[1] - n) / k[2] - VIEW[2]) / (VIEW[3] * 740 / 1040) end
   ns = {}
   S = { artTop = 50, Rect = function() return 0, 1, 0, 1 end, IsBuilt = function() return true end, FromYards = uv, ChainAt = function() return { 947 } end }
-  mod = { IsStitched = function() return true end, ViewNow = function() return .5, .5, 1 end, Glide = function(...) GLIDE = { ... } end, HostMap = function() return 947 end,
+  mod = { IsStitched = function() return true end, ViewNow = function() return .5, .5, ZOOM end, Glide = function(...) GLIDE = { ... } end, HostMap = function() return 947 end,
     FromWorld = function(_, u, v) return u, v end, ToWorld = function(_, x, y) return x, y end }
-  TOGGLES = {}
+  TOGGLES, ZOOM = {}, 1
 """)
 if OM:
     L.execute("""geterrorhandler = function() return function(e) ERRORS[#ERRORS + 1] = tostring(e) end end
@@ -68,7 +68,7 @@ if OM:
     L.execute("mod.RefreshPanel = function() TOGGLES = mod.ExtraMenuRows(function(label, id, icon, get, set) return { label = label, get = get, set = set } end) end")
 else:
     L.execute("""OpenMapAPI = { major = 1, version = 7, IsStitched = mod.IsStitched, CanvasFromWorldPos = function(c, n, w) return S.FromYards(c, n, w) end, ArtTopLevel = function() return 50 end,
-      WorldFromMap = mod.ToWorld, ShowWorld = mod.Glide, RegisterCallback = function() end, RegisterMenuToggle = function(_, t) TOGGLES = { {}, t } end, RefreshMenuToggles = function() end }""")
+      WorldFromMap = mod.ToWorld, ShowWorld = mod.Glide, GetView = mod.ViewNow, RegisterCallback = function() end, RegisterMenuToggle = function(_, t) TOGGLES = { {}, t } end, RefreshMenuToggles = function() end }""")
 
 for line in (addon / "FlightMasterForever.toc").read_text(encoding="utf-8").splitlines():
     if line.strip() and not line.startswith("#"): load((addon / line.strip()).read_text(encoding="utf-8"), line.strip(), "FlightMasterForever", G.ns)
@@ -184,6 +184,14 @@ click("Gadgetzan"); do('Click("Start here") Wait(1)'); check("Start here sets th
 do('TO:SetFocus() Wait(1)'); names = pinned(); check("filling in a box shows the dungeons too, but no towns", "The Deadmines" in names and all(any(o.name == n and (o.fp or o.inst) for o in G.ns.Router.order.values()) for n in names) and "Goldshire" not in names)
 click("The Deadmines"); do("Wait(1)"); check("and a click fills it in", "The Deadmines | TO" in panel().replace("\n", " | ") and "The Deadmines" not in pinned())
 do('Click("Places on the map") Wait(1)'); check("the places can be hidden", not pinned()); do('Click("Places on the map") Wait(1)')
+
+# ---- small towns, and the planner closed ----
+check("small towns aren't offered, cities are", not any(o.name == "Goldshire" for o in ev("function(q) return ns.Panel.Find(q, ns.Panel.Major) end")("goldshire").values())
+      and all(any(o.name == n for o in ev("function(q) return ns.Panel.Find(q, ns.Panel.Major) end")(n).values()) for n in ("Darnassus", "Stormwind", "Ironforge", "The Deadmines")))
+do("ns.Panel.Set(false) Wait(1)"); check("planner closed, zoomed out: no icons", not pinned())
+do("ZOOM, CANVAS_SCALE = 3, .51 ns.MapLayer.Place() Wait(1)"); check("closer in: the flight masters", "Booty Bay" in pinned() and "Goldshire" not in pinned())
+do("CANVAS_SCALE = .5 ns.MapLayer.Place()"); click("Booty Bay"); check("a click opens the card, not OpenMap's marker", "Go here" in card())
+do('Click("Go here") Wait(1)'); check("Go here opens the planner with it", "Booty Bay | TO" in panel().replace("\n", " | ")); do("ZOOM = 1")
 
 # ---- not learned ----
 do('ns.Panel.Plan(5, 40 - 1) Wait(1) Click("Haven\'t learned one of these?") Wait(1)'); t = panel(); check("lists the flight points the route needs", "Darkshire" in t and "Not learned?" in t and "Done" in t); shot("8-not-learned")

@@ -1,5 +1,5 @@
 --------------------------------------------------------------------------------
--- The places on the map while the planner is open: click one to start or end a trip there, or to see its direct
+-- The flight masters on the map, with the planner open or closed: click one to start or end a trip there, or to see its direct
 -- flights. While a box in the panel is being filled in, a click puts the place in that box.
 --------------------------------------------------------------------------------
 
@@ -13,6 +13,8 @@ local SIZE, WIDTH = 22, 240               -- (as big as OpenMap's own flight ico
 local root, card
 local pins, shown = {}, {}               -- the icons made so far, by place, and the places to show
 local wanted                             -- the box being filled in, or nil
+local quiet                              -- the planner is closed: only as far in as OpenMap shows its own flight icons
+local NEAR = 2.5
 
 local ATLAS = { dungeon = "Dungeon", raid = "Raid" }
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -77,8 +79,14 @@ local function Pin(o)
 end
 
 -- put the icons where the map shows their places now. at(continent, north, west) -> the point on the canvas, 0..1
-function P.Place(canvas, scale, level, at)
+function P.Place(canvas, scale, level, at, zoom)
 	if not root then return end
+	local far = quiet and zoom and zoom < NEAR
+	root:SetShown(not far)
+	if far then
+		if card then card:Hide() end
+		return
+	end
 	if level then root:SetFrameLevel(level) end
 	local w, h = canvas:GetWidth(), canvas:GetHeight()
 	for id, p in pairs(pins) do if not shown[id] then p:Hide() end end
@@ -101,8 +109,8 @@ end
 
 -- which places to show: flight points, and dungeons and raids while a box that takes them is being filled in (box).
 -- Towns and docks without a flight master aren't on the map, only in the search
-function P.Update(open, box)
-	wanted = open and box or nil
+function P.Update(open, box, closed)
+	wanted, quiet = open and box or nil, closed
 	shown = {}
 	if open and (wanted or ns.db.places ~= false) then
 		for _, o in ipairs(R.order) do

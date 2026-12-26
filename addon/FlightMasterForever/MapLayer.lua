@@ -70,7 +70,7 @@ local function Place(force)
 		over:SetFrameLevel(math.min(9995, top + PINS + 10))
 	end
 	ns.Places.Place(canvas, scale, moved and math.min(9900, (OM and OM.ArtTopLevel() or canvas:GetFrameLevel() + 100) + PINS),
-		function(p) return Project(OM, id, p) end)
+		function(p) return Project(OM, id, p) end, OM and select(3, OM.GetView()))
 	local n = 0
 	for _, piece in ipairs(pieces) do
 		local px, py
