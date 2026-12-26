@@ -256,7 +256,10 @@ do("ns.Panel.Plan(2, 23, {}) FACTION = 'Horde'"); do("ns.Panel.Plan(11, 40, { 20
 do('WorldMapFrame:ClearAllPoints() WorldMapFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0) WorldMapFrame:SetSize(1920, 1080) Wait(1)')
 check("stays on screen beside a full-screen map", ev("FlightMasterForeverPanel:GetLeft() >= 0 and FlightMasterForeverPanel:GetRight() <= SCREEN_W"))
 do("TOGGLES[2].set(false)"); check("OpenMap's switch closes it", not ev("FlightMasterForeverPanel:IsVisible()"))
-do("Click('Flight Master')"); check("and its tab opens it again", ev("FlightMasterForeverPanel:IsVisible()"))
+tabbed = lambda: ev("(function() for _, f in ipairs(FRAMES) do if f.str == 'Flight Master' and f:IsVisible() then return true end end return false end)()")
+do("OpenMapDB = { worldmap = { favorites = { 'find', 'ext.FlightMasterForever.planner' } } } Wait(1) Wait(1) Wait(1) Wait(1)"); check("one button: ours goes while OpenMap has the planner's", not tabbed())
+do("OpenMapDB.worldmap.mapButtons = false Wait(1) Wait(1) Wait(1) Wait(1)"); check("and is back when OpenMap's buttons are off", tabbed())
+do("OpenMapDB = nil Click('Flight Master')"); check("and its tab opens it again", ev("FlightMasterForeverPanel:IsVisible()"))
 do('for _, c in ipairs({ "help", "reset", "stop", "" }) do SlashCmdList.FLIGHTMASTERFOREVER(c) end Wait(1)')
 
 # ---- positions and cooldowns the client keeps secret ----

@@ -601,10 +601,21 @@ local function Side()
 	f:SetHeight(math.max(320, math.min(h, UIParent:GetHeight() - 40)))
 end
 
+-- one button on the map: not this addon's own while the player has the planner's on OpenMap's (starred in its menu)
+local function OnOpenMap()
+	local om = type(OpenMapDB) == "table" and OpenMapDB.worldmap
+	if not (OpenMapAPI and type(om) == "table" and type(om.favorites) == "table") or om.mapButtons == false then return false end
+	for _, id in ipairs(om.favorites) do if id == "ext.FlightMasterForever.planner" then return true end end
+	return false
+end
+local function Tab()
+	tab:SetShown(WorldMapFrame:IsShown() and not ns.db.open and not OnOpenMap())
+end
+
 local function Shown()
 	local on = WorldMapFrame:IsShown()
 	f:SetShown(on and ns.db.open)
-	tab:SetShown(on and not ns.db.open)
+	Tab()
 	if on then Side() end
 	if on and ns.db.open then Refresh() else Panel.Places() if on then Panel.ShowTrip() end end
 	if not on and list then list:Hide() end
@@ -649,6 +660,14 @@ local function Build()
 	tab:SetSize(104, 24)
 	tab:SetText("Flight Master")
 	tab:SetScript("OnClick", function() Panel.Set(true) end)
+	tab:SetScript("OnEnter", function()
+		if not (OpenMapAPI and OpenMapAPI.RegisterMenuToggle) then return end
+		GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
+		GameTooltip:AddLine("Flight Master planner", 1, 0.82, 0)
+		GameTooltip:AddLine("Star it in OpenMap's menu to have it with OpenMap's buttons instead of this one.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	tab:Hide()
 
 	-- everything under the title scrolls with the mouse wheel when it's taller than the panel
@@ -761,6 +780,14 @@ function Panel.Attach()
 	ns.OnChange(function() if f:IsShown() then Refresh() else Panel.Places() end end)
 	local OM = OpenMapAPI
 	if OM and OM.major == 1 and OM.RegisterMenuToggle then
+		-- (OpenMap doesn't say when a star is put on or taken off)
+		local wait, watch = 0, CreateFrame("Frame", nil, WorldMapFrame)
+		watch:SetScript("OnUpdate", function(_, elapsed)
+			wait = wait - elapsed
+			if wait > 0 then return end
+			wait = 0.3
+			Tab()
+		end)
 		OM.RegisterMenuToggle("FlightMasterForever", {
 			id = "planner", label = "Flight Master planner", icon = "Interface\\TaxiFrame\\UI-Taxi-Icon-Green",
 			get = function() return ns.db.open end, set = Panel.Set,
