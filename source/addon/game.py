@@ -277,6 +277,9 @@ t = cool(240); check("one ready in 4 minutes too, with the wait", "Hearthstone t
 do("Wait(65) for _ = 1, 25 do Wait(0) end"); check("the time goes down while the panel is open", "ready in 3 min" in panel())
 check("one ready in 11 minutes isn't", "Hearthstone to" not in cool(660)); check("nor one ready in 50", "Hearthstone to" not in cool(3000))
 r = cool(500, "5", "2"); check("nor one that isn't quicker with the wait", "Hearthstone to" not in r)
+colors = lambda: ev("(function() local n, t = {}, {} for _, f in ipairs(FRAMES) do if f.kind == 'Line' and f:IsVisible() and f.color[1] > 0.5 then n[('%.2f'):format(f.color[1])] = true end end for c in pairs(n) do t[#t + 1] = c end table.sort(t) return table.concat(t, ' ') end)()")
+do("COOLDOWN[6948] = { NOW - 600, 3600 } ns.Panel.Plan(-104, -212) Wait(1)"); check("a portal is drawn purple, a flight gold and a run red", colors() == "0.73 0.91 1.00")
+do("ns.Router.C.tele.Hearthstone = 2 ns.Router.C.cool = {}"); check("a ready hearthstone isn't spent to save a few seconds", ev("ns.Router.Solve(-104, -212)[1].legs[1].label") == "portal" and ev("ns.Router.Solve(18, 2)[1].legs[1].label") == "Hearthstone"); do("ns.ReadCharacter()")
 t = cool(560, "39", "39", "{ 5 }"); check("on a trip with stops it's ready by the time it's needed, or nearly", re.search("Hearthstone to Gadgetzan\n(ready by then|wait \\d+ min for it|wait <1 min for it)", t)); print("   ", re.findall("Hearthstone to.*\n.*", t))
 for left in (0, 240, 1380):
     cool(left, "5", "nil"); do("for _ = 1, 25 do Wait(0.1) end"); t = panel(); row = re.search(r"(.*)\nGadgetzan\n(Your inn.*)", t)

@@ -12,7 +12,9 @@ local WIDTH, EDGE = 3.2, 5.6                    -- the line and its dark edge, i
 local PINS = 200                                -- how far over the map's art the numbers go: over its own icons
 local ENDS = { Start = 30, End = 40 }           -- the ring at the start and the pin on the destination, in screen pixels
 local TIP = 1.15 / 20.2                         -- the room under the pin's tip in its picture, as a part of its height
-local DASH = 9                                  -- a boat's dashes, in map units
+local DASH = 9                                  -- the dashes of a boat, a run or a teleport, in map units
+local GOLD = { 1, 0.76, 0.16 }                  -- the line's color, as on the website: a run is red, a teleport purple
+local COLOR = { walk = { 0.91, 0.25, 0.23 }, tele = { 0.73, 0.55, 1 } }
 local under, over                               -- the lines, under the map's icons, and the numbers, over them
 local lines, badges = {}, {}
 local pieces, marks = {}, {}                    -- what's drawn: { { continent, north, west } ... } and the numbered places
@@ -45,12 +47,23 @@ local function Smooth(pts)
 	return out
 end
 
+-- a teleport's line: one bow, as on the website
+local function Arc(a, b)
+	local mx, my, out = (a.x + b.x) / 2, (a.y + b.y) / 2, {}
+	my = my - math.min(300, math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) * 0.15)
+	for i = 0, 16 do
+		local t = i / 16
+		local p, q, r = (1 - t) ^ 2, 2 * t * (1 - t), t ^ 2
+		out[#out + 1] = { p * a.x + q * mx + r * b.x, p * a.y + q * my + r * b.y }
+	end
+	return out
+end
+
 local function Line(i)
 	local l = lines[i]
 	if not l then
 		l = { edge = under:CreateLine(nil, "ARTWORK", nil, 0), core = under:CreateLine(nil, "ARTWORK", nil, 1) }
 		l.edge:SetColorTexture(0.12, 0.08, 0.03, 0.85)
-		l.core:SetColorTexture(1, 0.76, 0.16, 1)
 		lines[i] = l
 	end
 	return l
@@ -98,11 +111,13 @@ local function Place(force)
 	local n = 0
 	for _, piece in ipairs(pieces) do
 		local px, py
+		local color = piece.color
 		for _, p in ipairs(piece) do
 			local x, y = Project(OM, id, p)
 			if x and px then
 				n = n + 1
 				local l = Line(n)
+				l.core:SetColorTexture(color[1], color[2], color[3], 1)
 				for _, k in ipairs({ "edge", "core" }) do
 					l[k]:SetThickness((k == "edge" and EDGE or WIDTH) / scale)
 					if moved then
@@ -142,13 +157,16 @@ function M.Show(route, first)
 		local a, b = R.N[l.a], R.N[l.b]
 		if a and b and not (R.World(a.x, a.y) and R.World(b.x, b.y)) then a = nil end
 		if a and b then
-			local pts, piece = R.LegPoints(l), {}
-			if l.kind == "fly" then pts = Smooth(pts) end
+			-- (the portal in Darnassus is one too)
+			local kind = l.label == "portal" and "tele" or l.kind
+			local color = COLOR[kind] or GOLD
+			local pts, piece = R.LegPoints(l), { color = color }
+			if kind == "fly" then pts = Smooth(pts) elseif kind == "tele" then pts = Arc(a, b) end
 			local function point(x, y)
 				local c, north, west = R.World(x, y)
 				if c then piece[#piece + 1] = { c, north, west } end
 			end
-			if l.kind == "ride" then
+			if kind ~= "fly" then
 				-- dashes, walked off along the way (between the two continents the way is one straight stretch)
 				local on, left = true, DASH
 				point(pts[1][1], pts[1][2])
@@ -160,13 +178,13 @@ function M.Show(route, first)
 						gone = gone + left
 						local t = gone / d
 						point(ax + (bx - ax) * t, ay + (by - ay) * t)
-						if on then pieces[#pieces + 1] = piece piece = {} else piece = { piece[#piece] } end
+						if on then pieces[#pieces + 1] = piece piece = { color = color } else piece = { piece[#piece], color = color } end
 						on, left = not on, DASH
 					end
 					left = left - (d - gone)
 					if on then point(bx, by) end
 				end
-				if not on then piece = {} end
+				if not on then piece = { color = color } end
 			else
 				for _, p in ipairs(pts) do point(p[1], p[2]) end
 			end

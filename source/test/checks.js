@@ -223,6 +223,13 @@
   for (const a of ["Undercity", "Hammerfall", "Orgrimmar"]) spot("H", a, "Valanaar", via("Skywatcher", "Dalaran Skydock"));
   spot("H", "Valanaar", "Thunder Bluff", (r, g) => !r.none);
   spot("H", "Thendal Village", "Undercity", (r, g) => !r.none);
+  // the hearthstone isn't spent to save a few seconds or a little silver, but is where it really helps
+  for (const [f, t, use] of [[-104, -212, false], [80, 2, true]]) {
+    F.setFac("A"); F.setCh({ ...base, hearth: { A: 2, H: null } }); F.set(f, t); F.solve();
+    const r = F.routes[0], got = r.legs.some(l => l.label === "Hearthstone");
+    R.spot.push({ fac: "A", route: `${name(f)} -> ${name(t)}, hearthstone to Stormwind`, ok: got === use, got: got ? "uses it" : "doesn't use it" });
+  }
+  F.setCh(base);
   // ---------- F. trips with stops: the planner's trip against every way of sharing out the teleports ----------
   {
     const ONCE = ["Hearthstone", "Teleport: Stormwind", "Teleport: Ironforge", "Teleport: Orgrimmar", "Teleport: Undercity", "Teleport: Darnassus", "Teleport: Thunder Bluff",

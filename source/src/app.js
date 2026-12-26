@@ -615,7 +615,11 @@ const CHEAP_W=[0.6,0.3,0.15,0.075],CHEAP_MIN=100,CHEAP_PART=0.2,CHEAP_MAXT=300,C
 // flying straight on by at least half a minute; under that, the one booking wins.
 const REBOOK=30;
 const rebooks=r=>r.legs.filter((l,i)=>l.kind=="fly"&&i>0&&r.legs[i-1].kind=="fly"&&!r.legs[i-1].stopEnd).length;
-const wt=r=>r.total+rebooks(r)*REBOOK;
+// The hearthstone and the engineers' devices are gone for an hour or more once used, so one is only worth it when it
+// beats going without by at least a minute. (A mage's or druid's teleports are ready again at once.)
+const STONE=60,STONES=new Set(["Hearthstone","Ultrasafe Transporter: Gadgetzan","Dimensional Ripper - Everlook"]);
+const stones=r=>r.legs.filter(l=>l.kind=="tele"&&STONES.has(l.label)).length;
+const wt=r=>r.total+rebooks(r)*REBOOK+stones(r)*STONE;
 // whether a cheaper route c is worth showing next to the fastest f (see CHEAP_W above)
 const worthIt=(c,f)=>{const save=f.fare-c.fare,dt=Math.max(0,wt(c)-wt(f));return save>=CHEAP_MIN&&save>=f.fare*CHEAP_PART&&dt<=CHEAP_MAXT&&dt<=f.total*CHEAP_TPART&&save/100>=dt/60};
 function graph(opt){const g={},ex=noFrom(opt.ex);const add=(a,b,c,kind,label,cost,extra)=>{if(!(c<Infinity)||(opt.ban&&opt.ban.has(a+">"+b)))return;(g[a]||(g[a]=[])).push({b,c:opt.cheap?c+(cost||0)*opt.cheap:c,kind,label,cost,...extra})};
@@ -638,7 +642,7 @@ function graph(opt){const g={},ex=noFrom(opt.ex);const add=(a,b,c,kind,label,cos
   {const nh=Object.values(N).find(o=>o.druid&&o.f.has(fac)),mg=findNode("Moonglade",fac);if(nh&&mg)walk(nh.id,mg.id,20)}
   // Horde with the Goblin Transponder: Scooty's two-way teleporter, Booty Bay <-> the Gnomeregan entrance
   if(fac=="H"&&ch.gnome){const bb=findNode("Booty Bay","H");if(bb){add(bb.id,GNOMER,20,"tele",TRANSPONDER,0,{t:20});add(GNOMER,bb.id,20,"tele",TRANSPONDER,0,{t:20})}}
-  if(opt.tele&&from!=null){const T=(id,label)=>{if(id!=null&&vis(id)&&id!=from&&!(opt.used&&opt.used.has(label)))add(from,id,10,"tele",label,0,{t:10})};
+  if(opt.tele&&from!=null){const T=(id,label)=>{if(id!=null&&vis(id)&&id!=from&&!(opt.used&&opt.used.has(label)))add(from,id,10+(STONES.has(label)?STONE:0),"tele",label,0,{t:10})};
     const h=ch.hearth[fac];if(h!=null&&N[h])T(h,"Hearthstone");
     if(ch.mage>=20){if(fac=="A"){T(2,"Teleport: Stormwind");T(6,"Teleport: Ironforge")}else{T(23,"Teleport: Orgrimmar");T(11,"Teleport: Undercity")}}
     if(ch.mage>=30){if(fac=="A")T(-104,"Teleport: Darnassus");else T(22,"Teleport: Thunder Bluff")}

@@ -112,7 +112,7 @@ readable code, no ads or donation requests, and no Blizzard art in the folder (`
 every flight and casts every spell.
 
 A hearthstone or travel item on cooldown is left out of the routes, unless it's ready within 10 minutes and still at least a
-minute quicker with the wait counted in. The website doesn't do this: there you say yourself what's on cooldown.
+minute quicker with the wait counted in. A ready one also has to save at least a minute, here and on the website. The website doesn't do this: there you say yourself what's on cooldown.
 
 | File | What it is |
 |---|---|
