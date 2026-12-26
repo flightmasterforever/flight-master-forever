@@ -9,6 +9,7 @@ local M = {}
 ns.MapLayer = M
 
 local WIDTH, EDGE = 3.2, 5.6                    -- the line and its dark edge, in screen pixels
+local PINS = 200                                -- how far over the map's art the places go: over its own icons
 local DASH = 9                                  -- a boat's dashes, in map units
 local under, over                               -- the lines, under the map's icons, and the numbers, over them
 local lines, badges = {}, {}
@@ -55,7 +56,7 @@ end
 
 local function Place(force)
 	local map = WorldMapFrame
-	if not (under and map:IsShown()) or #pieces == 0 then return end
+	if not (under and map:IsShown()) or (#pieces == 0 and not force and not ns.Places.Any()) then return end
 	local OM, id, scale = OpenMap(), map:GetMapID(), map.ScrollContainer:GetCanvasScale()
 	if not id or not scale or scale <= 0 then return end
 	local moved = force or at.map ~= id or at.OM ~= OM
@@ -66,8 +67,10 @@ local function Place(force)
 	if moved then
 		local top = OM and OM.ArtTopLevel() or canvas:GetFrameLevel() + 100
 		under:SetFrameLevel(math.min(9990, top + 1))
-		over:SetFrameLevel(math.min(9995, top + 60))
+		over:SetFrameLevel(math.min(9995, top + PINS + 10))
 	end
+	ns.Places.Place(canvas, scale, moved and math.min(9900, (OM and OM.ArtTopLevel() or canvas:GetFrameLevel() + 100) + PINS),
+		function(p) return Project(OM, id, p) end)
 	local n = 0
 	for _, piece in ipairs(pieces) do
 		local px, py
@@ -104,6 +107,8 @@ local function Place(force)
 	end
 	for i = #marks + 1, #badges do badges[i]:Hide() end
 end
+
+M.Place = Place
 
 -- draw a route, from its leg `first` on (nil: nothing)
 function M.Show(route, first)
@@ -179,6 +184,7 @@ end
 function M.Attach()
 	local map = WorldMapFrame
 	local canvas = map:GetCanvas()
+	ns.Places.Attach(canvas)
 	under, over = CreateFrame("Frame", nil, canvas), CreateFrame("Frame", nil, canvas)
 	under:SetAllPoints(canvas)
 	over:SetAllPoints(canvas)

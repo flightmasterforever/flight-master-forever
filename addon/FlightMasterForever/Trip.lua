@@ -123,7 +123,7 @@ local function Draw()
 		local r = Row(i)
 		r:SetPoint("TOP", f, "TOP", 0, y)
 		r:Show()
-		local text, small = ns.StepText(l)
+		local text, small = ns.StepText(legs, i)
 		local done, now = i < trip.step, i == trip.step
 		r.badge:Look(i, done and "done" or i == #legs and "last" or nil)
 		r.text:SetText(text)

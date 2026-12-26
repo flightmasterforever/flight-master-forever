@@ -56,6 +56,13 @@ function ns.SetInn(id)
 	ns.Changed()
 end
 
+-- the player says a flight point is learned or isn't. It stays that way until a flight master's map says otherwise
+function ns.SetLearned(id, on)
+	ns.char.mine[id] = on
+	ns.ReadCharacter()
+	ns.Changed()
+end
+
 function ns.ContinentOf(id) return (R.World(N[id].x, N[id].y)) end
 
 function ns.ReadCharacter()
@@ -79,15 +86,19 @@ function ns.ReadCharacter()
 	-- flights: on a continent where a flight master has been opened, the ones it didn't list aren't learned.
 	-- Elsewhere nothing is known yet, and every flight counts as learned, as on the website
 	C.avoid, C.learned = {}, {}
-	local got, all = 0, 0
+	local got, all, marked = 0, 0, {}
 	for _, o in ipairs(R.order) do
 		if o.fp and o.f[C.fac] and (not o.druid or C.druid) then
 			all = all + 1
-			if ns.char.learned[o.id] then C.learned[o.id] = true got = got + 1
+			local mine = ns.char.mine[o.id]
+			if mine == false then
+				C.avoid[o.id] = true
+				marked[#marked + 1] = o.id
+			elseif mine or ns.char.learned[o.id] then C.learned[o.id] = true got = got + 1
 			elseif ns.char.scanned[ns.ContinentOf(o.id)] then C.avoid[o.id] = true end
 		end
 	end
-	ns.flights = { got = got, all = all, kalimdor = ns.char.scanned[1], east = ns.char.scanned[0] }
+	ns.flights = { got = got, all = all, marked = marked, kalimdor = ns.char.scanned[1], east = ns.char.scanned[0] }
 end
 
 --------------------------------------------------------------------------------
@@ -119,6 +130,7 @@ ns.On("TAXIMAP_OPENED", function()
 		local name, kind = ns.Read(TaxiNodeName, i), ns.Read(TaxiNodeGetType, i)
 		local id = name and names[name]
 		if id then
+			if LEARNED[kind] or kind == "DISTANT" then ns.char.mine[id] = nil end
 			if LEARNED[kind] then ns.char.learned[id] = true elseif kind == "DISTANT" then ns.char.learned[id] = nil end
 			if kind == "CURRENT" then here = id end
 		end
@@ -149,7 +161,7 @@ ns.On("UI_INFO_MESSAGE", function(_, message)
 	local x, y = ns.MyPlace()
 	local id = x and R.SetHere(x, y, 8)
 	if id and N[id].fp then
-		ns.char.learned[id] = true
+		ns.char.learned[id], ns.char.mine[id] = true, nil
 		ns.ReadCharacter()
 		ns.Changed()
 	end

@@ -116,7 +116,7 @@ every flight and casts every spell.
 | `Data.lua` | places, flights, fares, boats and roads. Written by `source/addon/data.py` from the website's own data: don't edit it, run that again after the website's data changes |
 | `Router.lua` | the website's planner (`app.js`) in Lua. A change to one belongs in the other too |
 | `Character.lua` | what the game knows about the character: faction, spells, items, inn, learned flights |
-| `MapLayer.lua`, `Panel.lua`, `Trip.lua`, `Core.lua` | the route on the map, the panel, the trip list, and what they share |
+| `MapLayer.lua`, `Places.lua`, `Panel.lua`, `Trip.lua`, `Core.lua` | the route on the map, the places to click on it, the panel, the trip list, and what they share |
 
 ```
 pip install lupa pillow playwright

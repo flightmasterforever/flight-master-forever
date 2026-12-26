@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Flight Master: Forever
 ## Notes: The quickest way across Azeroth by flight path, boat, zeppelin and teleport, planned beside your map. /fmf
-## Version: 0.1.1
+## Version: 0.2.0
 ## IconTexture: Interface\TaxiFrame\UI-Taxi-Icon-Green
 ## SavedVariables: FlightMasterForeverDB
 ## SavedVariablesPerCharacter: FlightMasterForeverCharDB
@@ -15,5 +15,6 @@ Router.lua
 Core.lua
 Character.lua
 MapLayer.lua
+Places.lua
 Trip.lua
 Panel.lua

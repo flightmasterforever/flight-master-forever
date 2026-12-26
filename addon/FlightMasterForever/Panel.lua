@@ -11,11 +11,13 @@ ns.Panel = Panel
 
 local WIDTH, PAD = 330, 12
 local INNER = WIDTH - 2 * PAD
+local MARKS = 5                          -- how many flight points marked as not learned are listed
 local f, tab, body, list
 local boxes, cards = {}, {}
 local here = true                        -- start from where the player is
 local from, to, stops = nil, nil, {}     -- places picked; stops[i] is false while its box is empty
 local routes, picked = {}, 1
+local asking = false                     -- whether the picked route lists its flight points to say which are missing
 local Refresh
 
 --------------------------------------------------------------------------------
@@ -125,14 +127,15 @@ end
 local HEREITEM = { name = "Where I am", zone = "", here = true }
 local function Box(label, set, extra, only)
 	local b = CreateFrame("EditBox", nil, body, "BackdropTemplate")
-	b:SetSize(INNER, 30)
+	b:SetSize(INNER - 28, 30)
+	b.only = only
 	ns.Backdrop(b, 0.04, 0.038, 0.03, 1, 0.42, 0.37, 0.29)
 	b:SetFontObject("GameFontHighlight")
-	b:SetTextInsets(54, 24, 0, 0)
+	b:SetTextInsets(60, 24, 0, 0)
 	b:SetAutoFocus(false)
 	b:SetMaxLetters(40)
 	b.label = ns.Text(b, "GameFontNormalSmall")
-	b.label:SetPoint("LEFT", 9, 0)
+	b.label:SetPoint("LEFT", 16, 0)
 	b.label:SetText(label)
 	b.x = CreateFrame("Button", nil, b)
 	b.x:SetSize(20, 20)
@@ -157,13 +160,14 @@ local function Box(label, set, extra, only)
 		b:ClearFocus()
 		Refresh(true)
 	end
-	b:SetScript("OnEditFocusGained", function() b:HighlightText() b:Offer("") end)
+	b:SetScript("OnEditFocusGained", function() b:HighlightText() b:Offer("") Panel.Places() end)
 	b:SetScript("OnEditFocusLost", function()
 		b:HighlightText(0, 0)
 		-- (a click on the list takes the focus first: the list has to be there for the click to land)
 		C_Timer.After(0.15, function()
 			if list and list.box == b and not b:HasFocus() then list:Hide() end
 			if not b:HasFocus() then Panel.Draw() end
+			Panel.Places()
 		end)
 	end)
 	b:SetScript("OnTextChanged", function(_, user) if user then b:Offer(b:GetText()) end end)
@@ -173,6 +177,99 @@ local function Box(label, set, extra, only)
 	end)
 	b:SetScript("OnEscapePressed", function() b:ClearFocus() end)
 	return b
+end
+
+-- the trip's places in order: { here = true } for where the player is, false for an empty box
+local function Rows()
+	local list = { here and { here = true } or from or false }
+	for _, s in ipairs(stops) do list[#list + 1] = s end
+	list[#list + 1] = to or false
+	return list
+end
+local function SetRows(list)
+	-- (only a start can be "where I am": further on it's the place nearest to it)
+	for i = 2, #list do
+		if type(list[i]) == "table" then
+			local x, y = ns.MyPlace()
+			local id, near
+			if x then id, near = R.SetHere(x, y) end
+			list[i] = near or id or false
+		end
+	end
+	here = type(list[1]) == "table"
+	from = not here and list[1] or nil
+	to = list[#list] or nil
+	stops = {}
+	for i = 2, #list - 1 do stops[i - 1] = list[i] end
+	Refresh(true)
+end
+function Panel.Swap()
+	local list, back = Rows(), {}
+	for i = #list, 1, -1 do back[#back + 1] = list[i] end
+	SetRows(back)
+end
+function Panel.Move(i, j)
+	local list = Rows()
+	if i == j then return end
+	table.insert(list, j, table.remove(list, i))
+	SetRows(list)
+end
+
+-- six dots at the left of a box: drag them to move it up or down
+local ROWH = 36
+local function RowAt()
+	local _, y = GetCursorPosition()
+	return math.max(1, math.min(#stops + 2, math.floor((body:GetTop() - y / body:GetEffectiveScale()) / ROWH) + 1))
+end
+local function Grip(b, row)
+	local g = CreateFrame("Button", nil, b)
+	g:SetSize(56, 30)
+	g:SetPoint("LEFT")
+	for i = 0, 5 do
+		local dot = g:CreateTexture(nil, "ARTWORK")
+		dot:SetSize(2, 2)
+		dot:SetColorTexture(0.6, 0.55, 0.45, 1)
+		dot:SetPoint("LEFT", 6 + (i % 2) * 4, (math.floor(i / 2) - 1) * 5)
+	end
+	local function mark(at)
+		local all = { boxes.from }
+		for i = 1, #stops do all[i + 1] = boxes[i] end
+		all[#all + 1] = boxes.to
+		for i, o in ipairs(all) do
+			if i == at then o:SetBackdropBorderColor(1, 0.82, 0, 1) else o:SetBackdropBorderColor(0.42, 0.37, 0.29, 1) end
+		end
+	end
+	g:RegisterForDrag("LeftButton")
+	g:SetScript("OnClick", function() b:SetFocus() end)
+	g:SetScript("OnDragStart", function()
+		b:ClearFocus()
+		b:SetAlpha(0.6)
+		g:SetScript("OnUpdate", function() mark(RowAt()) end)
+	end)
+	g:SetScript("OnDragStop", function()
+		g:SetScript("OnUpdate", nil)
+		b:SetAlpha(1)
+		mark(0)
+		Panel.Move(row(), RowAt())
+	end)
+	g:SetScript("OnEnter", function()
+		GameTooltip:SetOwner(g, "ANCHOR_RIGHT")
+		GameTooltip:AddLine("Drag to change the order", 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- a place clicked on the map, as the start or the destination
+function Panel.Choose(which, o)
+	if which == "from" then here, from = false, o.id else to = o.id end
+	Refresh(true)
+end
+-- the places on the map: the ones a box being filled in takes, or the ones to click
+function Panel.Places()
+	local box
+	for _, b in pairs(boxes) do if b:HasFocus() then box = b end end
+	ns.Places.Update(f:IsShown(), box)
 end
 
 --------------------------------------------------------------------------------
@@ -287,7 +384,7 @@ local function DrawCard(i, r, y)
 		local s = Step(c, k)
 		s:SetPoint("TOPLEFT", 10, -h)
 		s:Show()
-		local text, small = ns.StepText(l)
+		local text, small = ns.StepText(r.legs, k, true)
 		s.badge:Look(k, k == #r.legs and "last" or nil)
 		s.text:SetText(text)
 		s.small:SetText(small)
@@ -296,6 +393,45 @@ local function DrawCard(i, r, y)
 		h = h + sh
 	end
 	for k = (on and #r.legs or 0) + 1, #c.steps do c.steps[k]:Hide() end
+	-- the flight points it needs that aren't known to be learned, to say which ones you're missing
+	local ask, seen = {}, {}
+	for _, l in ipairs(on and r.legs or {}) do
+		if l.kind == "fly" then
+			for n = 1, #l.via + 1 do
+				local id = l.via[n] or l.b
+				if id ~= r.nodes[1] and N[id].fp and not seen[id] and not C.learned[id] and not C.avoid[id] then
+					seen[id] = true
+					ask[#ask + 1] = id
+				end
+			end
+		end
+	end
+	c.ask = c.ask or ns.Link(c, INNER - 48, function() asking = not asking Panel.Draw() end)
+	c.missing = c.missing or {}
+	for n = 1, math.max(#c.missing, #ask) do
+		local m = c.missing[n]
+		if not m then
+			m = ns.Link(c, INNER - 48, function(self) ns.SetLearned(self.id, false) end)
+			m.name = ns.Text(m, "GameFontHighlightSmall")
+			m.name:SetPoint("TOPLEFT")
+			m.text:SetJustifyH("RIGHT")
+			m.text:SetText("Not learned?")
+			c.missing[n] = m
+		end
+		m.id = ask[n]
+		m:SetShown(asking and m.id ~= nil)
+		if asking and m.id then
+			m.name:SetText(ns.PlaceName(m.id))
+			m:SetPoint("TOPLEFT", 38, -h)
+			h = h + 18
+		end
+	end
+	c.ask:SetShown(#ask > 0)
+	if #ask > 0 then
+		c.ask:SetPoint("TOPLEFT", 38, -h - 2)
+		c.ask.text:SetText(asking and "Done" or "Haven't learned one of these?")
+		h = h + 22
+	end
 	c:SetHeight(h)
 	return y - h - 7
 end
@@ -333,6 +469,7 @@ function Panel.Draw()
 	if a then at = N[Start()] end
 	Label(boxes.from, here and "Where I am" .. (at and at.name ~= "" and " (" .. at.name .. ")" or "") or from and N[from].name or "")
 	Label(boxes.to, to and N[to].name or "")
+	body.swap:SetPoint("TOPRIGHT", 0, -(#stops + 1) * ROWH / 2 + 7)
 	local y = -36
 	boxes.from:SetPoint("TOPLEFT", 0, 0)
 	for i = 1, 3 do
@@ -356,6 +493,20 @@ function Panel.Draw()
 		boxes.inn:SetPoint("TOPLEFT", 0, y)
 		y = y - 36
 	end
+	-- the flight points the player said aren't learned: a click takes that back
+	local marked = ns.flights.marked
+	for i = 1, MARKS + 1 do
+		local m = body.marks[i]
+		local id = marked[i]
+		m:SetShown(id ~= nil)
+		if id then
+			m.id = i <= MARKS and id or nil
+			m.text:SetText(m.id and ns.GREY .. "Not learned:|r |cffffffff" .. ns.PlaceName(id) .. "|r  Undo" or ns.GREY .. ("and %d more, greyed on the map|r"):format(#marked - MARKS))
+			m:SetPoint("TOPLEFT", 1, y)
+			y = y - 17
+		end
+	end
+	if marked[1] then y = y - 5 end
 	local start = here and at or from
 	local trip = ns.Trip.Active()
 	local say = not to and (trip and "You're on your way to " .. ns.PlaceName(trip.to) .. ". The map shows what's left of the trip." or "Choose where you want to go.")
@@ -378,6 +529,9 @@ function Panel.Draw()
 	y = y - 34
 	body.note:SetPoint("TOPLEFT", 1, y - 4)
 	y = y - 8 - body.note:GetStringHeight()
+	body.places.text:SetText("Places on the map: " .. (ns.db.places == false and "hidden" or "shown"))
+	body.places:SetPoint("TOPLEFT", 1, y - 6)
+	y = y - 24
 	body:SetHeight(-y)
 end
 
@@ -385,7 +539,9 @@ end
 Refresh = function(fit)
 	if not f then return end
 	Plan()
+	if fit then ns.Places.Close() end
 	Panel.Draw()
+	Panel.Places()
 	if #routes > 0 then
 		ns.MapLayer.Show(routes[picked])
 		if fit then ns.MapLayer.Fit() end
@@ -437,7 +593,7 @@ local function Shown()
 	f:SetShown(on and ns.db.open)
 	tab:SetShown(on and not ns.db.open)
 	if on then Side() end
-	if on and ns.db.open then Refresh() elseif on then Panel.ShowTrip() end
+	if on and ns.db.open then Refresh() else ns.Places.Update(false) if on then Panel.ShowTrip() end end
 	if not on and list then list:Hide() end
 	if OpenMapAPI and OpenMapAPI.RefreshMenuToggles then OpenMapAPI.RefreshMenuToggles() end
 end
@@ -503,6 +659,36 @@ local function Build()
 	end
 	boxes.inn = Box("INN", function(o) body.picking = false if o then ns.SetInn(o.id) end end, nil,
 		function(o) return (o.fp or o.town) and not o.druid end)
+
+	Grip(boxes.from, function() return 1 end)
+	Grip(boxes.to, function() return #stops + 2 end)
+	for i = 1, 3 do Grip(boxes[i], function() return i + 1 end) end
+	body.swap = CreateFrame("Button", nil, body)
+	body.swap:SetSize(24, 44)
+	for i, way in ipairs({ "Up", "Down" }) do
+		local t = body.swap:CreateTexture(nil, "ARTWORK")
+		t:SetTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. way .. "Button-Up")
+		t:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+		t:SetSize(18, 18)
+		t:SetPoint("CENTER", 0, i == 1 and 10 or -10)
+	end
+	body.swap:SetScript("OnClick", Panel.Swap)
+	body.swap:SetScript("OnEnter", function()
+		GameTooltip:SetOwner(body.swap, "ANCHOR_RIGHT")
+		GameTooltip:AddLine("Swap start and destination", 1, 1, 1)
+		GameTooltip:Show()
+	end)
+	body.swap:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	body.marks = {}
+	for i = 1, MARKS + 1 do
+		body.marks[i] = ns.Link(body, INNER - 2, function(self) if self.id then ns.SetLearned(self.id, nil) end end)
+	end
+	body.places = ns.Link(body, INNER - 2, function()
+		ns.db.places = ns.db.places == false
+		ns.Places.Close()
+		Panel.Draw()
+		Panel.Places()
+	end)
 
 	body.known = ns.Text(body, "GameFontHighlightSmall")
 	body.known:SetWidth(INNER - 2)

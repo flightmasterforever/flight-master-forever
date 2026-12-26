@@ -10,6 +10,8 @@ local unpack = unpack
 do local old = xpcall xpcall = function(f, h, ...) local a = { ... } return old(function() return f(unpack(a)) end, h) end end
 
 strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+CURSOR = { 0, 0 }
+GetCursorPosition = function() return CURSOR[1], CURSOR[2] end
 GetTime = function() return NOW end
 InCombatLockdown = function() return false end
 CreateVector2D = function(x, y) return { x = x, y = y, GetXY = function(v) return v.x, v.y end } end
@@ -87,6 +89,7 @@ function M:GetWidth() local _, _, w = self:Rect() return (w or self.w) / self:Ge
 function M:GetHeight() local _, _, _, h = self:Rect() return (h or self.h) / self:GetEffectiveScale() end
 function M:GetLeft() return (self:Rect()) / self:GetEffectiveScale() end
 function M:GetRight() local l, _, w = self:Rect() return (l + w) / self:GetEffectiveScale() end
+function M:GetTop() local _, b, _, h = self:Rect() return (b + h) / self:GetEffectiveScale() end
 function M:GetStringHeight() local w = self.w if w == 0 then local _, _, rw = self:Rect() w = (rw or 0) / self:GetEffectiveScale() end return self:Size("h", w) end
 function M:Fire(s, ...) local fn = self.scripts[s] if fn then try(fn, self, ...) end end
 function M:SetScript(s, fn) self.scripts[s] = fn end
@@ -115,6 +118,8 @@ function M:CreateTexture(_, layer) local t = New("Texture", self) t.layer = laye
 function M:CreateLine(_, layer, _, sub) local t = New("Line", self) t.layer, t.sub = layer, sub return t end
 function M:CreateFontString(_, layer, font) local t = New("FontString", self) t.layer, t.font = layer, assert(FONT[font], font) return t end
 function M:SetColorTexture(...) self.color = { ... } end
+function M:SetTexCoord() end
+function M:SetDesaturated(v) self.grey = v end
 function M:SetTexture(p) self.tex = p end
 function M:SetVertexColor(...) self.color = { ... } end
 function M:SetStartPoint(_, r, x, y) self.a = { r, x, y } end

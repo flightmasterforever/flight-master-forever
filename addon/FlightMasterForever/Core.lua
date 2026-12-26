@@ -122,19 +122,35 @@ function ns.PlaceName(id)
 	return o and o.name ~= "" and o.name or "your location"
 end
 
--- what a step tells you to do, and a line under it
-function ns.StepText(l)
+-- a line of text to click
+function ns.Link(parent, width, click)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(width, 16)
+	b.text = ns.Text(b, "GameFontNormalSmall")
+	b.text:SetAllPoints()
+	b:SetScript("OnClick", click)
+	b:SetScript("OnEnter", function() b.text:SetTextColor(1, 1, 1) end)
+	b:SetScript("OnLeave", function() b.text:SetTextColor(1, 0.82, 0) end)
+	return b
+end
+
+local LOOP = "Menethil - Southshore - Auberdine"      -- this boat goes around one way only
+-- what a route's step i tells you to do, and a line under it. full: with every stop a flight goes through
+function ns.StepText(legs, i, full)
+	local l, last = legs[i], legs[i - 1]
 	local name = "|cffffffff" .. ns.PlaceName(l.b) .. "|r"
 	local small = ns.Time(l.t)
 	if l.kind == "fly" then
+		-- (landing and booking again, on purpose: it's quicker than flying straight on)
+		if last and last.kind == "fly" and not last.stopEnd then small = small .. ", new flight" end
 		if #l.via > 0 then
-			local via = {}
-			for i = 1, math.min(2, #l.via) do via[i] = ns.PlaceName(l.via[i]) end
-			small = small .. ", via " .. table.concat(via, ", ") .. (#l.via > 2 and (" +%d more"):format(#l.via - 2) or "")
+			local via, n = {}, full and #l.via or math.min(2, #l.via)
+			for k = 1, n do via[k] = ns.PlaceName(l.via[k]) end
+			small = small .. ", via " .. table.concat(via, ", ") .. (#l.via > n and (" +%d more"):format(#l.via - n) or "")
 		end
 		return "Fly to " .. name, small
 	elseif l.kind == "ride" then
-		return l.label .. " to " .. name, "about 5 min with the wait"
+		return l.label .. " to " .. name, "about 5 min with the wait" .. (l.route == LOOP and ", one-way loop" or "")
 	elseif l.kind == "tele" then
 		if l.label == "Hearthstone" then return "Hearthstone to " .. name, "10 sec cast" end
 		return l.label, l.label == ns.Router.TRANSPONDER and "to " .. ns.PlaceName(l.b) or "10 sec cast"
@@ -153,7 +169,8 @@ ns.On("ADDON_LOADED", function(name)
 	ns.db, ns.char = FlightMasterForeverDB, FlightMasterForeverCharDB
 	if ns.db.open == nil then ns.db.open = true end
 	-- learned: flight point -> true; scanned: continent -> true once one of its flight masters has been opened
-	ns.char.learned, ns.char.scanned = ns.char.learned or {}, ns.char.scanned or {}
+	-- mine: flight point -> true or false, what the player says about it
+	ns.char.learned, ns.char.scanned, ns.char.mine = ns.char.learned or {}, ns.char.scanned or {}, ns.char.mine or {}
 end)
 
 ns.On("PLAYER_LOGIN", function()
@@ -176,7 +193,7 @@ SlashCmdList.FLIGHTMASTERFOREVER = function(msg)
 		ns.Trip.Place()
 		ns.Print("The trip list is back in its usual place.")
 	elseif msg == "forget" then
-		ns.char.learned, ns.char.scanned = {}, {}
+		ns.char.learned, ns.char.scanned, ns.char.mine = {}, {}, {}
 		ns.ReadCharacter()
 		ns.Changed()
 		ns.Print("Learned flights forgotten. Open a flight master's map to read them again.")

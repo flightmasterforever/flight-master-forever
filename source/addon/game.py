@@ -101,6 +101,8 @@ def shot(name):
         if o.n == ev("WorldMapFrame.n"): wrap(f'<div style="{box}border:2px solid #6d675c;background:#2a2722;color:#ffd100;text-align:center;font:14px/24px F">OpenMap</div>'); return
         if o.n == ev("WorldMapFrame.ScrollContainer.n"): wrap(f'<div style="{box}background:url(map.png) 0 0/100% 100%"></div>'); return
         if kind == "Texture":
+            if o.tex and "Taxi-Icon" in o.tex: wrap(f'<div style="{box}transform:scale(.62);background:{"#888" if o.grey else "#3fbf3f"};border:2px solid #111;border-radius:50%"></div>'); return
+            if o.tex and "ScrollBar" in o.tex: wrap(f'<div style="{box}color:#ffd100;text-align:center;font:{h}px/{h}px F">{"▲" if "Up" in o.tex.split("Scroll")[-1][:3] else "▼"}</div>'); return
             if o.color: wrap(f'<div style="{box}background:{rgb(o.color)};{"border-radius:50%" if o.tex else ""}"></div>')
             return
         size = o.font[1] * s if o.font else 12 * s
@@ -162,6 +164,53 @@ do("""ns.char.learned, ns.char.scanned = {}, { [1] = true }
 check("takes over the flights OpenMap saw, only where it saw none itself", ev("ns.char.learned[5] and ns.char.learned[19] and ns.char.scanned[0] and not ns.char.learned[39] and not ns.char.learned[18]") is True)
 do("OpenMapCharDB = { worldmap = 'something else' } ns.ReadOpenMap()")
 do('INN = "Stormwind City" SlashCmdList.FLIGHTMASTERFOREVER("forget") Wait(1)')
+
+# ---- places on the map ----
+do('ns.Panel.Plan(nil, nil) Wait(1)')
+pin = """(function(name, fac) for _, f in ipairs(FRAMES) do if f.kind == "Button" and f.back and f:IsVisible() then
+  for id, o in pairs(ns.Router.N) do if o.name == name and o.f[fac or "A"] then local x, y = f:Rect() if PINOF(f) == id then return f end end end end end end)"""
+do("""function PINOF(f) local l, b, w, h = f:Rect() local best, bd
+  for id, o in pairs(ns.Router.N) do if id ~= ns.Router.HERE and o.f[ns.Router.C.fac] then local c, n, w2 = ns.Router.World(o.x, o.y) if c then local u, v = S.FromYards(c, n, w2) local cl, cb, cw, ch = WorldMapFrame.ScrollContainer:Rect()
+    local d = math.abs(cl + u * cw - l - w / 2) + math.abs(cb + ch - v * ch - b - h / 2) if not bd or d < bd then best, bd = id, d end end end end return best, bd end""")
+pinned = lambda: {G.ns.Router.N[ev("PINOF")(f)[0]].name for f in ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.back and f.kind == 'Button' and f:IsVisible() then t[#t + 1] = f end end return t end)()").values()}
+click = lambda name: ev(pin)(name).Fire(ev(pin)(name), "OnClick", "LeftButton")
+card = lambda: plain(ev("FlightMasterForeverPlace and FlightMasterForeverPlace:IsVisible() and Texts(FlightMasterForeverPlace) or ''"))
+names = pinned(); check("flight points and towns are on the map, dungeons aren't", {"Lakeshire", "Booty Bay", "Goldshire"} <= names and "The Deadmines" not in names)
+check("each icon is on its place", max(ev("PINOF")(f)[1] for f in ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.back and f.kind == 'Button' and f:IsVisible() then t[#t + 1] = f end end return t end)()").values()) < 1)
+click("Booty Bay"); t = card(); print("   ", t.replace("\n", " | "))
+check("a click shows the place and its direct flights", "Stranglethorn, flight point" in t and "Darkshire" in t and "direct flights" in t and "Also 1 boat from here" in t); shot("7-place")
+do('Click("Go here") Wait(1)'); check("Go here plans the trip", "Boat" not in panel().split("Fastest")[0] and "Fly to Booty Bay" in panel() and card() == "")
+click("Gadgetzan"); do('Click("Start here") Wait(1)'); check("Start here sets the start", "Gadgetzan | FROM" in panel().replace("\n", " | "))
+do('TO:SetFocus() Wait(1)'); names = pinned(); check("filling in a box shows the dungeons too", "The Deadmines" in names)
+click("The Deadmines"); do("Wait(1)"); check("and a click fills it in", "The Deadmines | TO" in panel().replace("\n", " | ") and "The Deadmines" not in pinned())
+do('Click("Places on the map") Wait(1)'); check("the places can be hidden", not pinned()); do('Click("Places on the map") Wait(1)')
+
+# ---- not learned ----
+do('ns.Panel.Plan(5, 40 - 1) Wait(1) Click("Haven\'t learned one of these?") Wait(1)'); t = panel(); check("lists the flight points the route needs", "Darkshire" in t and "Not learned?" in t and "Done" in t); shot("8-not-learned")
+do("""for _, f in ipairs(FRAMES) do if f.id == 12 and f.name and f:IsVisible() then f:Fire("OnClick") break end end Wait(1)""")
+t = panel(); check("Not learned? leaves it out and plans again", "Not learned: Darkshire" in t and "Darkshire" not in t.split("Fastest")[1] and "Fly to Darkshire" not in t and ev("ns.char.mine[12]") is False); shot("9-left-out")
+do("Click('Done') Click('Darkshire') Wait(1)"); check("and Undo puts it back", "Not learned: Darkshire" not in panel() and ev("ns.char.mine[12]") is None)
+click("Darkshire"); do('Click("I haven\'t learned this one") Wait(1)'); check("the place's card does the same", "Not learned. I have this one" in card())
+do('TAXI = { { "Lakeshire, Redridge", "CURRENT" }, { "Darkshire, Duskwood", "REACHABLE" } } Event("TAXIMAP_OPENED") Wait(1)'); check("the flight master's list has the last word", ev("ns.char.mine[12]") is None and ev("ns.char.learned[12]") is True and "I haven't learned this one" in card())
+do('SlashCmdList.FLIGHTMASTERFOREVER("forget") Wait(1)')
+
+# ---- swap and order ----
+rows = lambda: [x.str for x in ev("(function() local t = {} for _, f in ipairs(FRAMES) do if f.kind == 'EditBox' and f:IsVisible() then t[#t + 1] = f end end table.sort(t, function(a, b) return a:GetTop() > b:GetTop() end) return t end)()").values()]
+do('ns.Panel.Plan(5, 39, { 2, 6 }) Wait(1)'); check("the trip's order", rows() == ["Lakeshire", "Stormwind", "Ironforge", "Gadgetzan"])
+do("ns.Panel.Swap() Wait(1)"); check("swapping turns the whole trip around", rows() == ["Gadgetzan", "Ironforge", "Stormwind", "Lakeshire"])
+do("""for _, f in ipairs(FRAMES) do if f.scripts.OnDragStart and f.parent and f.parent.kind == "EditBox" and f:IsVisible() and f.parent.str == "Lakeshire" then
+  local g = f g:Fire("OnDragStart") local _, b, _, h = g:Rect() CURSOR[2] = b + h / 2 + 72 Wait(0.1) g:Fire("OnDragStop") break end end Wait(1)""")
+check("dragging a box moves it", rows() == ["Gadgetzan", "Lakeshire", "Ironforge", "Stormwind"]); shot("10-order")
+do("ns.Panel.Plan(nil, 39) Wait(1) ns.Panel.Swap() Wait(1)"); check("swapping where I am makes it the nearest place", rows() == ["Gadgetzan", "Lakeshire"])
+
+# ---- notes on the steps ----
+def notes(fac, a, b):
+    for r in ev("function(a, b) return ns.Router.Solve(a, b) end")(a, b).values():
+        for i in r.legs: yield plain(ev("function(l, i) local a, b = ns.StepText(l, i, true) return a .. ' / ' .. b end")(r.legs, i))
+ids = [i for i in ev("ns.Router.N") if ev("function(i) local o = ns.Router.N[i] return o.fp and o.f.A and not o.druid end")(i)]
+all_notes = [n for a in ids[::3] for b in ids[::4] if a != b for n in notes("A", a, b)]
+for what, ok in (("a new flight", any(", new flight" in n for n in all_notes)), ("the one-way loop", any("one-way loop" in n for n in notes("A", 14, 26))), ("every stop", any(n.count(",") > 2 for n in all_notes) and not any(re.search(r"\+\d+ more", n) for n in all_notes))): check("notes " + what, ok)
+do("ns.Panel.Plan(nil, 39) Wait(1)")
 
 # ---- a trip, start to finish ----
 do('Click("Start trip") Wait(1)'); check("the panel says a trip is under way", "on your way to Gadgetzan" in panel()); do('ToggleWorldMap() Wait(1)')
