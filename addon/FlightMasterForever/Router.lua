@@ -69,7 +69,7 @@ end
 --   gnome     Horde with the Goblin Transponder
 --   avoid     { [node id] = true }: flight points not learned
 --   learned   { [node id] = true }: flight points known to be learned (no backup route goes around those)
---   cool      { [label] = true }: teleports on cooldown
+--   cool      { [label] = seconds until it can be used again }: teleports on cooldown. true: don't count on it at all
 --------------------------------------------------------------------------------
 
 local C = { fac = "A", tele = {}, avoid = {}, learned = {}, cool = {} }
@@ -393,6 +393,10 @@ end
 -- The cheaper route: searched at a few rates (seconds a copper is worth), and shown when it's worth it (WorthIt)
 local CHEAP_W, CHEAP_MIN, CHEAP_PART, CHEAP_MAXT, CHEAP_TPART, NEAR = { 0.6, 0.3, 0.15, 0.075 }, 100, 0.2, 300, 0.5, 30
 local REBOOK = 30       -- landing to book again has to beat flying on by this much
+-- a teleport nearly off cooldown is offered with the wait for it counted in: up to WAIT_MAX, and when it's still
+-- WAIT_WORTH quicker than going without
+local WAIT_MAX, WAIT_WORTH = 600, 60
+R.WAIT_MAX = WAIT_MAX
 local RIDE = 300        -- a boat, zeppelin or the tram, the wait included
 
 local function rebooks(r)
@@ -402,7 +406,10 @@ local function rebooks(r)
 	end
 	return n
 end
-local function wt(r) return r.total + rebooks(r) * REBOOK end
+local function waits(r)
+	for _, l in ipairs(r.legs) do if l.wait then return true end end
+end
+local function wt(r) return r.total + rebooks(r) * REBOOK + (waits(r) and WAIT_WORTH or 0) end
 local function WorthIt(c, f)
 	local save, dt = f.fare - c.fare, max(0, wt(c) - wt(f))
 	return save >= CHEAP_MIN and save >= f.fare * CHEAP_PART and dt <= CHEAP_MAXT and dt <= f.total * CHEAP_TPART and save / 100 >= dt / 60
@@ -431,11 +438,11 @@ end
 local NONE = {}
 local function graph(opt)
 	local g, ex = {}, noFrom(opt.ex or NONE)
-	local function add(a, b, c, kind, label, cost, t, via, route)
+	local function add(a, b, c, kind, label, cost, t, via, route, wait)
 		if not (c < INF) or (opt.ban == a .. ">" .. b) then return end
 		if opt.cheap then c = c + cost * opt.cheap end
 		g[a] = g[a] or {}
-		table.insert(g[a], { b = b, c = c, kind = kind, label = label, cost = cost, t = t, via = via, route = route })
+		table.insert(g[a], { b = b, c = c, kind = kind, label = label, cost = cost, t = t, via = via, route = route, wait = wait })
 	end
 	for _, f in ipairs(flights(ex)) do add(f.a, f.b, f.t + 8, "fly", "", f.cost, f.t + 8, f.via) end
 	-- a dock tied to one faction's flight master in a shared town is used from this faction's flight master there
@@ -503,7 +510,10 @@ local function graph(opt)
 	end
 	if opt.tele then
 		local function T(id, label)
-			if C.tele[label] and id and vis(id) and id ~= from and not (opt.used and opt.used[label]) then add(from, id, 10, "tele", label, 0, 10) end
+			if not C.tele[label] or not id or not vis(id) or id == from then return end
+			local wait = opt.used and opt.used[label]
+			if not wait then add(from, id, 10, "tele", label, 0, 10)
+			elseif wait ~= true and wait <= WAIT_MAX then add(from, id, wait + 10 + WAIT_WORTH, "tele", label, 0, wait + 10, nil, nil, wait) end
 		end
 		T(C.tele.Hearthstone, "Hearthstone")
 		if C.fac == "A" then
@@ -566,7 +576,7 @@ local function search(g)
 	local legs, c = {}, last
 	while c ~= k0 do
 		local u, e = prev[c][1], prev[c][2]
-		table.insert(legs, 1, { a = floor(u / 2), b = e.b, kind = e.kind, label = e.label, cost = e.cost, t = e.t, via = e.via or {}, route = e.route })
+		table.insert(legs, 1, { a = floor(u / 2), b = e.b, kind = e.kind, label = e.label, cost = e.cost, t = e.t, via = e.via or {}, route = e.route, wait = e.wait })
 		c = u
 	end
 	local r = { nodes = { from }, legs = legs, w = d[last], total = 0, fare = 0 }
@@ -613,9 +623,16 @@ local function solveChain(all)
 	for _, p in ipairs(all) do if p ~= pts[#pts] then pts[#pts + 1] = p end end
 	if #pts < 2 then return {} end
 	local f0, t0, n, memo = from, to, #pts - 1, {}
-	local function leg(i, used)
+	-- (a cooldown runs on during the trip: `at` seconds into it, there's that much less to wait)
+	local off = {}
+	for l, s in pairs(C.cool) do if s == true then off[l] = true end end
+	local function leg(i, out, at)
+		local used = copy(out)
+		for l, s in pairs(C.cool) do
+			if s ~= true and not used[l] and s > at then used[l] = s - at > WAIT_MAX or s - at end
+		end
 		local ks = {}
-		for l in pairs(used) do ks[#ks + 1] = l end
+		for l, s in pairs(used) do ks[#ks + 1] = l .. (s == true and "" or s) end
 		table.sort(ks)
 		local k = i .. "|" .. table.concat(ks, "|")
 		if memo[k] == nil then
@@ -630,28 +647,28 @@ local function solveChain(all)
 	end
 	local least = { [n + 1] = 0 }
 	for i = n, 1, -1 do
-		local r = leg(i, C.cool)
+		local r = leg(i, off, INF)
 		least[i] = least[i + 1] + (r and r.w or INF)
 	end
 	local best, bestW = nil, INF
-	local function go(i, used, w, rs)
+	local function go(i, used, w, rs, at)
 		if i > n then
 			if w < bestW then best, bestW = rs, w end
 			return
 		end
 		local skip = used
 		while true do
-			local r = leg(i, skip)
+			local r = leg(i, skip, at)
 			if not r or w + r.w + least[i + 1] >= bestW then return end
 			local nrs = {}
 			for j = 1, i - 1 do nrs[j] = rs[j] end
 			nrs[i] = r
-			go(i + 1, r.once and copy(used, r.once) or used, w + r.w, nrs)
+			go(i + 1, r.once and copy(used, r.once) or used, w + r.w, nrs, at + r.total)
 			if not r.once then return end
 			skip = copy(skip, r.once)
 		end
 	end
-	go(1, C.cool, 0, {})
+	go(1, off, 0, {}, 0)
 	from, to = f0, t0
 	if not best then return {} end
 	local r = { nodes = { pts[1] }, legs = {}, total = 0, fare = 0, w = bestW, stops = {} }
@@ -662,6 +679,7 @@ local function solveChain(all)
 		end
 		for _, l in ipairs(part.legs) do
 			r.legs[#r.legs + 1], r.nodes[#r.nodes + 1] = l, l.b
+			l.soon = l.kind == "tele" and not l.wait and C.cool[l.label] and true or nil
 			r.total, r.fare = r.total + l.t, r.fare + l.cost
 		end
 	end
@@ -669,6 +687,7 @@ local function solveChain(all)
 end
 
 -- up to three ways from a to b (through the stops, when there are any), the fastest first. Empty: there's none.
+-- r.now: the quickest without waiting for a cooldown, when the fastest does;
 -- r.cheap: copper saved on the fastest; r.cheapest: the fastest is the cheapest too; r.without: the flight point it avoids
 function R.Solve(a, b, stops)
 	from, to = a, b
@@ -722,6 +741,13 @@ function R.Solve(a, b, stops)
 		for i, p in ipairs(routes) do if sig(p) == sig(r) then return i end end
 	end
 	if best then
+		-- the quickest without the wait, for who'd rather get going
+		if waits(best) then
+			local out = {}
+			for l in pairs(C.cool) do out[l] = true end
+			local r = route({ tele = true, ride = true, ex = AV, used = out })
+			if r and not listed(r) then r.now = true routes[2] = r end
+		end
 		-- the best way around each flight point the fastest one needs, unless the game has shown it's learned
 		local need, has = {}, {}
 		for _, l in ipairs(best.legs) do

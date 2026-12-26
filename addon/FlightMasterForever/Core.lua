@@ -365,8 +365,10 @@ function ns.StepText(legs, i, full)
 	elseif l.kind == "ride" then
 		return l.label .. " to " .. name, "about 5 min with the wait" .. (l.route == LOOP and ", one-way loop" or "")
 	elseif l.kind == "tele" then
-		if l.label == "Hearthstone" then return "Hearthstone to " .. name, "10 sec cast" end
-		return l.label, l.label == ns.Router.TRANSPONDER and "to " .. ns.PlaceName(l.b) or "10 sec cast"
+		small = l.wait and (i == 1 and "ready in " .. ns.Time(l.wait) or "wait " .. ns.Time(l.wait) .. " for it") .. ", then a 10 sec cast"
+			or l.soon and "ready by then, 10 sec cast" or "10 sec cast"
+		if l.label == "Hearthstone" then return "Hearthstone to " .. name, small end
+		return l.label, l.label == ns.Router.TRANSPONDER and "to " .. ns.PlaceName(l.b) or small
 	end
 	return (l.label == "portal" and "Take the portal to " or "Run to ") .. name, small
 end

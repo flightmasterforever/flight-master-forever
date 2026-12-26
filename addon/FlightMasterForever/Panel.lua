@@ -457,7 +457,8 @@ local function DrawCard(i, r, y)
 	c.fare:SetText(ns.Money(r.fare))
 	-- what's good about it: a pill, or a line of text
 	local best = i == 1 and #routes > 1
-	local why = r.cheap and i > 1 and ns.GREEN .. "saves " .. ns.Money(r.cheap) .. "|r" or i > 1 and r.without and "If you don't have " .. ns.PlaceName(r.without) or ""
+	local why = r.cheap and i > 1 and ns.GREEN .. "saves " .. ns.Money(r.cheap) .. "|r" or i > 1 and r.without and "If you don't have " .. ns.PlaceName(r.without)
+		or i > 1 and r.now and "If you'd rather not wait" or ""
 	local tag = best or i > 1 and r.cheap
 	c.tag:SetShown(tag and true or false)
 	if best then c.tag:Look(r.cheapest and "Fastest and cheapest" or "Fastest", 0.84, 0.66, 0.38, 0.1, 0.07, 0.02)
@@ -580,7 +581,7 @@ local picks, pickKey, pickRun = {}, nil, 0
 local function PlanPicks(a)
 	local x, y = ns.MyPlace()
 	local key = { a or 0, a == R.HERE and math.floor(x or 0) or 0, a == R.HERE and math.floor(y or 0) or 0, C.fac, ns.hearth.id or 0,
-		ns.hearth.wait > 0 and 1 or 0, ns.flights.got, #ns.flights.marked, unpack(ns.char.recent or {}) }
+		math.ceil(math.min(ns.hearth.wait, R.WAIT_MAX + 1) / 60), ns.flights.got, #ns.flights.marked, unpack(ns.char.recent or {}) }
 	key = table.concat(key, " ")
 	if key == pickKey then return end
 	pickKey, picks, pickRun = key, {}, pickRun + 1
@@ -816,9 +817,17 @@ function Panel.Draw()
 end
 
 -- plan again and draw. fit: move the map to the new route
+-- the cooldowns as they're shown, to notice when that changes
+local function Minutes()
+	local s = {}
+	for label in pairs(C.cool) do s[#s + 1] = label .. math.floor(ns.Wait(label) / 60 + 0.5) .. (ns.Wait(label) > 0 and "" or "!") end
+	table.sort(s)
+	return table.concat(s, " ")
+end
 Refresh = function(fit)
 	if not f then return end
 	Plan()
+	f.minutes = Minutes()
 	if fit then
 		ns.Places.Close()
 		settings = false
@@ -831,6 +840,22 @@ Refresh = function(fit)
 		if fit then ns.MapLayer.Fit() end
 	else
 		Panel.ShowTrip()
+	end
+end
+
+-- while the panel is open, a cooldown that runs down changes the times: planned again each minute, on the same card
+local function Tick()
+	if Minutes() == f.minutes then return end
+	for _, b in pairs(boxes) do if b:HasFocus() then return end end
+	if IsMouseButtonDown() then return end
+	local was = routes[picked] and R.Signature(routes[picked])
+	Refresh()
+	for i, r in ipairs(routes) do
+		if i > 1 and R.Signature(r) == was then
+			picked = i
+			Panel.Draw()
+			ns.MapLayer.Show(r)
+		end
 	end
 end
 
@@ -1064,6 +1089,13 @@ function Panel.Attach()
 	if f or not WorldMapFrame then return end
 	Build()
 	ns.MapLayer.Attach()
+	local due, clock = 0, CreateFrame("Frame", nil, f)
+	clock:SetScript("OnUpdate", function(_, elapsed)
+		due = due - elapsed
+		if due > 0 then return end
+		due = 2
+		Tick()
+	end)
 	WorldMapFrame:HookScript("OnShow", Shown)
 	WorldMapFrame:HookScript("OnHide", Shown)
 	for _, when in ipairs({ "OnShow", "OnHide", "OnSizeChanged" }) do WorldMapFrame:HookScript(when, ns.Trip.Cover) end

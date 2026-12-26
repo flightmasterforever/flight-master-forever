@@ -27,11 +27,21 @@ end
 local function have(item)
 	return (ns.Read(C_Item and C_Item.GetItemCount or GetItemCount, item) or 0) > 0
 end
--- seconds until an item can be used again; 0 when it's ready or the game won't say
+-- seconds until an item can be used again; 0 when it's ready. When the game won't say (in combat), what it last said counts
+local ends = {}
 local function wait(item)
 	local start, duration = ns.Read(C_Container and C_Container.GetItemCooldown or GetItemCooldown, item)
-	if type(start) ~= "number" or type(duration) ~= "number" or start == 0 or duration < 2 then return 0 end
-	return math.max(0, start + duration - GetTime())
+	if type(start) == "number" and type(duration) == "number" then
+		-- (the clock starts with the computer: a cooldown from before that comes as a time far ahead)
+		if start > GetTime() + 1 then start = start - 2 ^ 32 / 1000 end
+		ends[item] = start ~= 0 and duration >= 2 and start + duration or 0
+	end
+	return math.max(0, (ends[item] or 0) - GetTime())
+end
+function ns.Wait(label)
+	if label == "Hearthstone" then return wait(HEARTHSTONE) end
+	for item, name in pairs(ITEMS) do if name == label then return wait(item) end end
+	return 0
 end
 
 -- the place the hearthstone goes to: the player's own choice for this inn, else the place of that name
@@ -74,14 +84,15 @@ function ns.ReadCharacter()
 	for item, label in pairs(ITEMS) do
 		if have(item) then
 			C.tele[label] = true
-			if wait(item) > 0 then C.cool[label] = true end
+			local left = wait(item)
+			if left > 0 then C.cool[label] = left end
 		end
 	end
 	C.gnome = C.fac == "H" and have(TRANSPONDER)
 	local home, inn = hearth()
 	local left = wait(HEARTHSTONE)
 	if have(HEARTHSTONE) then C.tele.Hearthstone = home end
-	if left > 0 then C.cool.Hearthstone = true end
+	if left > 0 then C.cool.Hearthstone = left end
 	ns.hearth = { id = home, inn = inn, wait = left }
 	-- flights: on a continent where a flight master has been opened, the ones it didn't list aren't learned.
 	-- Elsewhere nothing is known yet, and every flight counts as learned, as on the website

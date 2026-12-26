@@ -286,6 +286,21 @@ do("OpenMapDB.worldmap.mapButtons = false Wait(1) Wait(1) Wait(1) Wait(1)"); che
 do("OpenMapDB = nil Click('Flight Master')"); check("and its tab opens it again", ev("FlightMasterForeverPanel:IsVisible()"))
 do('for _, c in ipairs({ "help", "reset", "stop", "" }) do SlashCmdList.FLIGHTMASTERFOREVER(c) end Wait(1)')
 
+# ---- the hearthstone nearly off cooldown: the wait is counted, and there's a way without it ----
+def cool(left, a="5", b="39", via="nil"):
+    do(f"INN = 'Gadgetzan' COOLDOWN[6948] = {{ NOW - 3600 + {left}, 3600 }} ns.Panel.Plan({a}, {b}, {via}) Wait(1)"); return panel()
+was = ev("FACTION"); do("FACTION = 'Alliance' ns.char.scanned, ns.char.mine = {}, {} ns.ReadCharacter() function Tot(i) local r = ns.Panel.Plan(5, 39)[i] return r and r.total end WorldMapFrame:Show() ns.Panel.Set(true)")
+t = cool(0.0); check("a ready hearthstone is used", "Hearthstone to Gadgetzan\n10 sec cast" in t)
+t = cool(240); check("one ready in 4 minutes too, with the wait", "Hearthstone to Gadgetzan\nready in 4 min, then a 10 sec cast" in t and "If you'd rather not wait" in t and abs(ev("Tot(1)") - 250) < 1.5); do("Wait(1)"); shot("14-cooldown")
+do("Wait(65) for _ = 1, 25 do Wait(0) end"); check("the time goes down while the panel is open", "ready in 3 min" in panel())
+check("one ready in 11 minutes isn't", "Hearthstone to" not in cool(660)); check("nor one ready in 50", "Hearthstone to" not in cool(3000))
+r = cool(500, "5", "2"); check("nor one that isn't quicker with the wait", "Hearthstone to" not in r)
+t = cool(560, "39", "39", "{ 5 }"); check("on a trip with stops it's ready by the time it's needed, or nearly", re.search("Hearthstone to Gadgetzan\n(ready by then|wait \\d+ min for it|wait <1 min for it)", t)); print("   ", re.findall("Hearthstone to.*\n.*", t))
+cool(240); do("ns.Trip.Start(ns.Panel.Plan(5, 39)[1], 39, {})"); check("the trip list counts it down", "Ready in 4 min" in trip())
+do("Wait(198)"); check("to the second at the end", re.search(r"Ready in \d+ sec", trip()))
+do("Wait(45)"); check("and then says to use it", "Use your hearthstone" in trip())
+do("ns.Trip.Stop() INN = 'Stormwind City' COOLDOWN[6948] = nil"); G.FACTION = was; do("ns.ReadCharacter()")
+
 # ---- edges on whole pixels, whatever the UI scale and the map's place ----
 do("""function Edges() local n, bad = 0, 0
   local function whole(v) return math.abs(v - math.floor(v + 0.5)) < 0.01 end

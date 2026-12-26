@@ -16,6 +16,12 @@ local flying                    -- when the flight in progress took off
 
 function T.Active() return trip end
 
+-- seconds until the teleport of this step can be used. (A long one has just been used: it isn't waited for)
+local function cooldown(l)
+	local s = l.kind == "tele" and ns.Wait(l.label) or 0
+	return s <= R.WAIT_MAX and s or 0
+end
+
 local Cover
 local function hint(l)
 	if l.kind == "fly" then
@@ -23,6 +29,8 @@ local function hint(l)
 	elseif l.kind == "ride" then
 		return l.label == "Tram" and "Take the Deeprun Tram" or ("Board the %s at %s"):format(l.label:lower(), ns.PlaceName(l.a))
 	elseif l.kind == "tele" then
+		local s = cooldown(l)
+		if s > 0 then return "Ready in " .. (s < 60 and ("%d sec"):format(math.ceil(s)) or ns.Time(s)) end
 		return l.label == "Hearthstone" and "Use your hearthstone" or l.label == R.TRANSPONDER and "Use the teleporter" or "Cast or use it now"
 	end
 	return l.label == "portal" and "Take the portal" or ns.Time(l.t) .. " along the road"
@@ -31,6 +39,8 @@ end
 local function left()
 	local s = 0
 	for i = trip.step, #trip.route.legs do s = s + trip.route.legs[i].t end
+	local l = trip.route.legs[trip.step]
+	if l.wait then s = s - l.t + cooldown(l) + 10 end
 	if flying then s = s - math.min(GetTime() - flying, trip.route.legs[trip.step].t) end
 	return s
 end

@@ -111,6 +111,9 @@ It keeps to Blizzard's
 readable code, no ads or donation requests, and no Blizzard art in the folder (`Art/` holds the website's own icons, made by `source/addon/art.py`). It only shows things: the player books
 every flight and casts every spell.
 
+A hearthstone or travel item on cooldown is left out of the routes, unless it's ready within 10 minutes and still at least a
+minute quicker with the wait counted in. The website doesn't do this: there you say yourself what's on cooldown.
+
 | File | What it is |
 |---|---|
 | `Data.lua` | places, flights, fares, boats and roads. Written by `source/addon/data.py` from the website's own data: don't edit it, run that again after the website's data changes |
